@@ -9,24 +9,27 @@ import {
 import { collectMatchingNodeUuids } from "@/utils/nodeIdentity";
 import { LAND_BITS, LAND_H, LAND_W } from "@/utils/globeLand";
 import {
+  buildGlobeArcs,
   buildGlobeMarkers,
   cruiseLat,
+  latLonToVec,
   regionsOf,
   shortestArc,
   springStep,
   wrapLon,
+  type GlobeArc,
   type GlobeMarker,
   type Region,
 } from "@/utils/globeMath";
 
 /**
  * Enlarged right-side ambient 3D dot-matrix globe.
- * Rendering engine & Natural Earth dot-matrix land projection adapted from
- * Sa3ura/cfsm-theme-glyphscape (MIT License) to harmonize with CFSM-SAO's
- * light/dark appearance and color palettes.
+ * Land projection & Natural Earth bitmask adapted from Sa3ura/cfsm-theme-glyphscape (MIT),
+ * enhanced with sculpted 3D spherical lighting, atmospheric Fresnel glow, fine cartographic
+ * graticule, elevated intercontinental great-circle data arcs, and layered luminous beacons.
  *
- * Passively reads `wsStore` snapshots without retaining the store so private
- * or verification-gated routes never trigger unauthorized API/WS traffic.
+ * Passively reads `wsStore` snapshots without calling `retainStore()` so private or
+ * verification-gated routes never trigger unauthorized API/WS traffic.
  */
 
 const RAD = Math.PI / 180;
@@ -45,8 +48,8 @@ function isLand(lat: number, lon: number): number {
   return (landBitmask[k >> 3]! >> (7 - (k & 7))) & 1;
 }
 
-/** Degrees between neighbouring dots of land (hexagonal weave). */
-const SPACING = 2.3;
+/** Fine angular spacing (degrees) for crisp high-density halftone land on an enlarged sphere. */
+const SPACING = 1.85;
 
 let cachedLandDots: Float32Array | null = null;
 function getLandDots(): Float32Array {
@@ -69,23 +72,62 @@ function getLandDots(): Float32Array {
   return cachedLandDots;
 }
 
+interface GraticuleLine {
+  equator: boolean;
+  points: Float32Array;
+}
+
+let cachedGraticule: GraticuleLine[] | null = null;
+function getGraticuleLines(): readonly GraticuleLine[] {
+  if (cachedGraticule) return cachedGraticule;
+  const lines: GraticuleLine[] = [];
+
+  // Parallels every 30° (-60..60)
+  for (const lat of [-60, -30, 0, 30, 60]) {
+    const pts: number[] = [];
+    for (let lon = -180; lon <= 180; lon += 4) {
+      const [x, y, z] = latLonToVec(lat, lon);
+      pts.push(x, y, z);
+    }
+    lines.push({ equator: lat === 0, points: new Float32Array(pts) });
+  }
+
+  // Meridians every 30° (-180..150)
+  for (let lon = -180; lon < 180; lon += 30) {
+    const pts: number[] = [];
+    for (let lat = -76; lat <= 76; lat += 4) {
+      const [x, y, z] = latLonToVec(lat, lon);
+      pts.push(x, y, z);
+    }
+    lines.push({ equator: false, points: new Float32Array(pts) });
+  }
+
+  cachedGraticule = lines;
+  return cachedGraticule;
+}
+
 // Upper-left key light matching the page reading direction.
 const LIGHT = (() => {
-  const v = [-0.45, 0.5, 0.74] as const;
+  const v = [-0.42, 0.48, 0.77] as const;
   const n = Math.hypot(v[0], v[1], v[2]);
   return [v[0] / n, v[1] / n, v[2] / n] as const;
 })();
 
-/** Gentle eastward rotation speed for an enlarged background sphere (deg/s). */
-const CRUISE_SPEED = 6.5;
+/** Calm eastward rotation speed for an enlarged ambient globe (deg/s). */
+const CRUISE_SPEED = 6.0;
 /** Critically damped spring frequency (rad/s) when smoothly turning toward updated fleet. */
-const AIM_OMEGA = 4.2;
+const AIM_OMEGA = 4.0;
 
 interface GlobeColors {
-  sphere: string;
+  sphereLit: string;
+  sphereMid: string;
+  sphereEdge: string;
   land: string;
+  grid: string;
   rim: string;
+  glow: string;
   marker: string;
+  arc: string;
   offline: string;
   dark: boolean;
   palette: string;
@@ -101,19 +143,24 @@ function readGlobeColors(el: Element): GlobeColors {
     root.dataset.palette ||
     "default";
   return {
-    sphere: read("--globe-sphere", dark ? "#14171f" : "#e4e8ef"),
+    sphereLit: read("--globe-sphere-lit", dark ? "#1c2333" : "rgba(255, 255, 255, 0.90)"),
+    sphereMid: read("--globe-sphere-mid", dark ? "#111620" : "rgba(235, 240, 248, 0.72)"),
+    sphereEdge: read("--globe-sphere-edge", dark ? "#0a0d14" : "rgba(214, 224, 238, 0.58)"),
     land: read("--globe-land", dark ? "#cbd5e1" : "#334155"),
-    rim: read("--globe-rim", dark ? "#f4f4f5" : "#18181b"),
+    grid: read("--globe-grid", dark ? "rgba(203, 213, 225, 0.08)" : "rgba(51, 65, 85, 0.075)"),
+    rim: read("--globe-rim", dark ? "rgba(226, 232, 240, 0.14)" : "rgba(15, 23, 42, 0.09)"),
+    glow: read("--globe-glow", dark ? "rgba(16, 185, 129, 0.22)" : "rgba(16, 185, 129, 0.14)"),
     marker: read("--globe-marker", dark ? "#10b981" : "#059669"),
-    offline: read("--globe-offline", dark ? "#6b7280" : "#71717a"),
+    arc: read("--globe-arc", dark ? "#10b981" : "#059669"),
+    offline: read("--globe-offline", dark ? "#64748b" : "#94a3b8"),
     dark,
     palette,
   };
 }
 
-function markerPhase(code: string): number {
+function stableHash(input: string): number {
   let h = 0;
-  for (const ch of code) h = (h * 31 + ch.charCodeAt(0)) % 997;
+  for (const ch of input) h = (h * 31 + ch.charCodeAt(0)) % 997;
   return h / 997;
 }
 
@@ -154,13 +201,15 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
     return buildGlobeMarkers(visible);
   }, [showMarkers, summaries, loggedIn, hiddenUuids]);
 
-  const liveMarkersRef = useRef<GlobeMarker[]>(markers);
-  liveMarkersRef.current = markers;
+  const arcs = useMemo<GlobeArc[]>(() => buildGlobeArcs(markers), [markers]);
+
+  const liveDataRef = useRef<{ markers: GlobeMarker[]; arcs: GlobeArc[] }>({ markers, arcs });
+  liveDataRef.current = { markers, arcs };
 
   const redrawRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     redrawRef.current?.();
-  }, [markers]);
+  }, [markers, arcs]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -169,6 +218,7 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
     if (!ctx) return;
 
     const points = getLandDots();
+    const graticule = getGraticuleLines();
     const reducedQuery =
       typeof window.matchMedia === "function"
         ? window.matchMedia("(prefers-reduced-motion: reduce)")
@@ -190,10 +240,23 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
     const maxDots = points.length / 3;
     const bucketBuf = Array.from({ length: BUCKETS }, () => new Float32Array(maxDots * 3));
     const bucketLen = new Int32Array(BUCKETS);
-    let cachedGrad: { key: string; halo: CanvasGradient; shade: CanvasGradient } | null = null;
+    // Reusable scratch buffers for arc projection (zero per-frame allocations).
+    const MAX_ARC_PTS = 64;
+    const arcProjX = new Float32Array(MAX_ARC_PTS);
+    const arcProjY = new Float32Array(MAX_ARC_PTS);
+    const arcVis = new Float32Array(MAX_ARC_PTS);
+
+    interface CachedGradients {
+      key: string;
+      outerHalo: CanvasGradient;
+      sphereBody: CanvasGradient;
+      innerFresnel: CanvasGradient;
+      innerSpec: CanvasGradient;
+    }
+    let cachedGrad: CachedGradients | null = null;
 
     const syncFleet = () => {
-      const current = liveMarkersRef.current;
+      const current = liveDataRef.current.markers;
       // Track fleet topology (code + count) only; online/offline flips recolor markers
       // without snapping the smoothly cruising globe back to the anchor cluster.
       const fleet = current.map((m) => `${m.code}:${m.count}`).join(",");
@@ -217,124 +280,124 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       view.fleet = fleet;
     };
 
-    const project = (lat: number, lon: number) => {
-      const p = lat * RAD;
-      const l = (lon - view.lon) * RAD;
-      const x = Math.cos(p) * Math.sin(l);
-      const y0 = Math.sin(p);
-      const z0 = Math.cos(p) * Math.cos(l);
-      const s = Math.sin(view.lat * RAD);
-      const c = Math.cos(view.lat * RAD);
-      return { x, y: y0 * c - z0 * s, z: y0 * s + z0 * c };
-    };
-
-    const drawCounts = (
-      list: Array<{ count: number; x: number; y: number; bead: number; near: number }>,
-      cx: number,
-      cy: number,
-      scale: number,
-    ) => {
-      if (list.length === 0) return;
-      const px = Math.round(10.5 * scale);
-      ctx.font = `650 ${px}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
-      ctx.textBaseline = "middle";
-      ctx.textAlign = "left";
-      ctx.lineWidth = Math.max(2.5, 2.5 * scale);
-      type Box = { l: number; t: number; r: number; b: number };
-      const taken: Box[] = list.map((m) => ({
-        l: m.x - m.bead - 2,
-        t: m.y - m.bead - 2,
-        r: m.x + m.bead + 2,
-        b: m.y + m.bead + 2,
-      }));
-      const isClear = (a: Box) =>
-        taken.every((b) => a.r <= b.l || a.l >= b.r || a.b <= b.t || a.t >= b.b);
-
-      for (const m of [...list].sort((a, b) => b.count - a.count)) {
-        const text = String(m.count);
-        const w = ctx.measureText(text).width;
-        const h = px;
-        const gap = m.bead + 4 * scale;
-        const sides = m.x >= cx ? (["right", "left"] as const) : (["left", "right"] as const);
-        const vertical = m.y >= cy ? (["below", "above"] as const) : (["above", "below"] as const);
-        let placed: { box: Box; x: number; y: number } | null = null;
-        for (const side of [...sides, ...vertical]) {
-          const x =
-            side === "right" ? m.x + gap : side === "left" ? m.x - gap - w : m.x - w / 2;
-          const y =
-            side === "above"
-              ? m.y - gap - h / 2
-              : side === "below"
-                ? m.y + gap + h / 2
-                : m.y;
-          const box = { l: x - 1.5, t: y - h / 2, r: x + w + 1.5, b: y + h / 2 };
-          const mx = (box.l + box.r) / 2;
-          const my = (box.t + box.b) / 2;
-          const own = Math.hypot(mx - m.x, my - m.y);
-          const mine = list.every((o) => o === m || Math.hypot(mx - o.x, my - o.y) > own);
-          if (mine && isClear(box)) {
-            placed = { box, x, y };
-            break;
-          }
-        }
-        if (!placed) continue;
-        taken.push(placed.box);
-        ctx.globalAlpha = m.near * 0.9;
-        ctx.strokeStyle = colors.sphere;
-        ctx.strokeText(text, placed.x, placed.y);
-        ctx.fillStyle = colors.rim;
-        ctx.fillText(text, placed.x, placed.y);
-      }
-    };
-
     const draw = (now: number) => {
       const size = view.size;
       if (size < 40) return;
-      const pad = Math.round(clamp(size * 0.032, 14, 28));
+      // Leave ample room around the unit sphere for elevated geodesic arcs and atmospheric halo.
+      const pad = Math.round(clamp(size * 0.095, 24, 78));
       const r = size / 2 - pad;
       const cx = size / 2;
       const cy = size / 2;
-      const scale = clamp(size / 380, 0.85, 1.85);
+      const scale = clamp(r / 240, 0.72, 1.55);
 
       ctx.clearRect(0, 0, size, size);
 
-      const gradKey = `${size}:${colors.dark ? 1 : 0}:${colors.palette}`;
+      const gradKey = `${size}:${colors.dark ? 1 : 0}:${colors.palette}:${colors.glow}`;
       if (!cachedGrad || cachedGrad.key !== gradKey) {
-        const haloColor = colors.dark
-          ? "rgba(226, 232, 240, 0.075)"
-          : "rgba(30, 41, 59, 0.065)";
-        const halo = ctx.createRadialGradient(cx, cy, r * 0.95, cx, cy, r + pad);
-        halo.addColorStop(0, haloColor);
-        halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+        // 1. Soft accent-tinted atmospheric aura outside the sphere rim
+        const outerHalo = ctx.createRadialGradient(cx, cy, r * 0.86, cx, cy, r + pad * 0.92);
+        outerHalo.addColorStop(0, colors.glow);
+        outerHalo.addColorStop(0.55, colors.dark ? "rgba(148, 163, 184, 0.045)" : "rgba(148, 163, 184, 0.04)");
+        outerHalo.addColorStop(1, "rgba(0, 0, 0, 0)");
 
-        const shadeColor = colors.dark
-          ? "rgba(0, 0, 0, 0.34)"
-          : "rgba(15, 23, 42, 0.09)";
-        const shade = ctx.createRadialGradient(cx, cy, r * 0.78, cx, cy, r);
-        shade.addColorStop(0, "rgba(0, 0, 0, 0)");
-        shade.addColorStop(1, shadeColor);
-        cachedGrad = { key: gradKey, halo, shade };
+        // 2. Sculpted 3D sphere gradient lit from upper-left
+        const lx = cx - r * 0.34;
+        const ly = cy - r * 0.32;
+        const sphereBody = ctx.createRadialGradient(lx, ly, r * 0.06, cx, cy, r * 1.04);
+        sphereBody.addColorStop(0, colors.sphereLit);
+        sphereBody.addColorStop(0.58, colors.sphereMid);
+        sphereBody.addColorStop(1, colors.sphereEdge);
+
+        // 3. Subtle Fresnel atmospheric limb sheen inside the sphere edge
+        const innerFresnel = ctx.createRadialGradient(cx, cy, r * 0.72, cx, cy, r);
+        innerFresnel.addColorStop(0, "rgba(0, 0, 0, 0)");
+        innerFresnel.addColorStop(0.76, "rgba(0, 0, 0, 0)");
+        innerFresnel.addColorStop(1, colors.glow);
+
+        // 4. Delicate upper-left glass specular lift
+        const innerSpec = ctx.createRadialGradient(
+          cx - r * 0.42,
+          cy - r * 0.40,
+          r * 0.02,
+          cx - r * 0.35,
+          cy - r * 0.32,
+          r * 0.68,
+        );
+        innerSpec.addColorStop(0, colors.dark ? "rgba(255, 255, 255, 0.055)" : "rgba(255, 255, 255, 0.55)");
+        innerSpec.addColorStop(1, "rgba(255, 255, 255, 0)");
+
+        cachedGrad = { key: gradKey, outerHalo, sphereBody, innerFresnel, innerSpec };
       }
 
-      ctx.fillStyle = cachedGrad.halo;
+      // Atmospheric aura
+      ctx.fillStyle = cachedGrad.outerHalo;
       ctx.fillRect(0, 0, size, size);
 
+      // Sphere volume
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fillStyle = colors.sphere;
+      ctx.fillStyle = cachedGrad.sphereBody;
       ctx.fill();
-      ctx.fillStyle = cachedGrad.shade;
+      ctx.fillStyle = cachedGrad.innerSpec;
+      ctx.fill();
+      ctx.fillStyle = cachedGrad.innerFresnel;
       ctx.fill();
 
-      // Batched 16-opacity-bucket dot-matrix land rendering.
+      // View rotation trigonometry
       const cl = Math.cos(view.lon * RAD);
       const sl = Math.sin(view.lon * RAD);
       const st = Math.sin(view.lat * RAD);
       const ct = Math.cos(view.lat * RAD);
-      const dot = Math.max(1.0, r * SPACING * RAD * 0.33);
+
+      // Fine 3D cartographic graticule (2 batched draw calls: normal lines + equator)
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r - 0.5, 0, Math.PI * 2);
+      ctx.clip();
+
+      const drawGridGroup = (isEquator: boolean) => {
+        ctx.beginPath();
+        for (const line of graticule) {
+          if (line.equator !== isEquator) continue;
+          const pts = line.points;
+          let penDown = false;
+          for (let i = 0; i < pts.length; i += 3) {
+            const px = pts[i]!;
+            const py = pts[i + 1]!;
+            const pz = pts[i + 2]!;
+            const x = px * cl - pz * sl;
+            const z1 = px * sl + pz * cl;
+            const z = py * st + z1 * ct;
+            if (z <= 0.02) {
+              penDown = false;
+              continue;
+            }
+            const y = py * ct - z1 * st;
+            const sx = cx + x * r;
+            const sy = cy - y * r;
+            if (!penDown) {
+              ctx.moveTo(sx, sy);
+              penDown = true;
+            } else {
+              ctx.lineTo(sx, sy);
+            }
+          }
+        }
+        ctx.strokeStyle = colors.grid;
+        ctx.globalAlpha = isEquator ? 1 : 0.65;
+        ctx.lineWidth = isEquator ? 1.0 : 0.75;
+        ctx.stroke();
+      };
+      drawGridGroup(false);
+      drawGridGroup(true);
+      ctx.restore();
+      ctx.globalAlpha = 1;
+
+      // High-density batched dot-matrix continents
+      const dot = Math.max(0.85, r * SPACING * RAD * 0.3);
       bucketLen.fill(0);
-      const baseAlpha = colors.dark ? 0.2 : 0.18;
-      const litScale = colors.dark ? 0.56 : 0.52;
+      const baseAlpha = colors.dark ? 0.17 : 0.16;
+      const litScale = colors.dark ? 0.62 : 0.52;
 
       for (let i = 0; i < points.length; i += 3) {
         const px = points[i]!;
@@ -346,14 +409,14 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
         if (z <= 0.02) continue;
         const y = py * ct - z1 * st;
         const lit = Math.max(0, x * LIGHT[0] + y * LIGHT[1] + z * LIGHT[2]);
-        const rim = z < 0.35 ? (z / 0.35) ** 1.3 : 1;
+        const rim = z < 0.36 ? (z / 0.36) ** 1.35 : 1;
         const alpha = clamp((baseAlpha + litScale * lit) * rim, 0, 0.999);
         const b = (alpha * BUCKETS) | 0;
         const idx = bucketLen[b]!;
         const buf = bucketBuf[b]!;
         buf[idx] = cx + x * r;
         buf[idx + 1] = cy - y * r;
-        buf[idx + 2] = dot * (0.46 + 0.54 * z);
+        buf[idx + 2] = dot * (0.44 + 0.56 * z);
         bucketLen[b] = idx + 3;
       }
 
@@ -375,48 +438,176 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       }
       ctx.globalAlpha = 1;
 
-      // Subtle rim stroke.
+      // Delicate sphere hairline rim
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.strokeStyle = colors.rim;
-      ctx.globalAlpha = colors.dark ? 0.16 : 0.13;
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 0.9;
       ctx.stroke();
 
-      // Fleet region beacons & pulsing rings.
-      const currentMarkers = liveMarkersRef.current;
-      const counts: Array<{ count: number; x: number; y: number; bead: number; near: number }> = [];
+      // Elevated intercontinental great-circle arcs + calm flowing data pulse
+      const { markers: currentMarkers, arcs: currentArcs } = liveDataRef.current;
       const reduced = isReduced();
+      if (currentArcs.length > 0) {
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        for (const arc of currentArcs) {
+          const pts = arc.points;
+          const count = Math.min(pts.length / 3, MAX_ARC_PTS);
+
+          let hasVisible = false;
+          for (let i = 0; i < count; i += 1) {
+            const px = pts[i * 3]!;
+            const py = pts[i * 3 + 1]!;
+            const pz = pts[i * 3 + 2]!;
+            const x = px * cl - pz * sl;
+            const z1 = px * sl + pz * cl;
+            const z = py * st + z1 * ct;
+            const y = py * ct - z1 * st;
+            arcProjX[i] = cx + x * r;
+            arcProjY[i] = cy - y * r;
+            // Visible on front hemisphere OR when arching above the unit-sphere horizon rim.
+            const radialSq = x * x + y * y;
+            if (z >= 0) {
+              arcVis[i] = clamp(0.45 + z * 0.95, 0.45, 1);
+              hasVisible = true;
+            } else if (radialSq > 1.0) {
+              arcVis[i] = clamp((Math.sqrt(radialSq) - 1) * 7, 0, 0.85);
+              if (arcVis[i]! > 0.02) hasVisible = true;
+            } else {
+              arcVis[i] = 0;
+            }
+          }
+          if (!hasVisible) continue;
+
+          // Base delicate geodesic path
+          ctx.beginPath();
+          let penDown = false;
+          for (let i = 0; i < count; i += 1) {
+            if (arcVis[i]! > 0.02) {
+              if (!penDown) {
+                ctx.moveTo(arcProjX[i]!, arcProjY[i]!);
+                penDown = true;
+              } else {
+                ctx.lineTo(arcProjX[i]!, arcProjY[i]!);
+              }
+            } else {
+              penDown = false;
+            }
+          }
+          ctx.strokeStyle = colors.arc;
+          ctx.globalAlpha = colors.dark ? 0.28 : 0.34;
+          ctx.lineWidth = Math.max(1, (colors.dark ? 1.05 : 1.15) * scale);
+          ctx.stroke();
+
+          // Flowing packet comet along the arc
+          if (!reduced && count >= 4) {
+            const h = stableHash(arc.id);
+            const period = 4600 + h * 2200;
+            const headPos = ((now / period + h) % 1) * (count - 1);
+            const tailSteps = 6;
+            for (let s = 0; s < tailSteps; s += 1) {
+              const segHead = headPos - s * 0.65;
+              const segTail = segHead - 0.85;
+              const i0 = Math.floor(segTail);
+              const i1 = Math.ceil(segHead);
+              if (i0 < 0 || i1 >= count) continue;
+              const v = Math.min(arcVis[i0]!, arcVis[i1]!);
+              if (v <= 0.04) continue;
+              const f0 = segTail - i0;
+              const j1 = Math.floor(segHead);
+              const f1 = segHead - j1;
+              const x0 = arcProjX[i0]! + (arcProjX[Math.min(i0 + 1, count - 1)]! - arcProjX[i0]!) * clamp(f0, 0, 1);
+              const y0 = arcProjY[i0]! + (arcProjY[Math.min(i0 + 1, count - 1)]! - arcProjY[i0]!) * clamp(f0, 0, 1);
+              const x1 = arcProjX[j1]! + (arcProjX[Math.min(j1 + 1, count - 1)]! - arcProjX[j1]!) * clamp(f1, 0, 1);
+              const y1 = arcProjY[j1]! + (arcProjY[Math.min(j1 + 1, count - 1)]! - arcProjY[j1]!) * clamp(f1, 0, 1);
+              const fade = (1 - s / tailSteps) ** 1.6;
+              ctx.beginPath();
+              ctx.moveTo(x0, y0);
+              ctx.lineTo(x1, y1);
+              ctx.strokeStyle = colors.arc;
+              ctx.globalAlpha = fade * v * 0.82;
+              ctx.lineWidth = (1.65 - s * 0.14) * scale;
+              ctx.stroke();
+            }
+
+            // Pinpoint luminous head
+            const hi = Math.floor(headPos);
+            const hf = headPos - hi;
+            const hiNext = Math.min(hi + 1, count - 1);
+            const hv = arcVis[hi]! * (1 - hf) + arcVis[hiNext]! * hf;
+            if (hv > 0.08) {
+              const hx = arcProjX[hi]! + (arcProjX[hiNext]! - arcProjX[hi]!) * hf;
+              const hy = arcProjY[hi]! + (arcProjY[hiNext]! - arcProjY[hi]!) * hf;
+              ctx.globalAlpha = hv * (colors.dark ? 0.92 : 0.85);
+              ctx.fillStyle = colors.dark ? "#ffffff" : colors.arc;
+              ctx.beginPath();
+              ctx.arc(hx, hy, 1.75 * scale, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // Layered luminous fleet beacons (clean visual density — no floating numeric clutter)
       for (const m of currentMarkers) {
-        const p = project(m.lat, m.lon);
-        if (p.z < 0.08) continue;
-        const x = cx + p.x * r;
-        const y = cy - p.y * r;
-        const bead = (3.2 + Math.min(2.2, (m.count - 1) * 0.55)) * scale;
-        const near = Math.min(1, p.z * 3.5);
+        const p = latLonToVec(m.lat, m.lon);
+        const x = p[0] * cl - p[2] * sl;
+        const z1 = p[0] * sl + p[2] * cl;
+        const z = p[1] * st + z1 * ct;
+        if (z < 0.06) continue;
+        const y = p[1] * ct - z1 * st;
+        const sx = cx + x * r;
+        const sy = cy - y * r;
+
+        const density = Math.min(1, (m.count - 1) / 4);
+        const bead = (2.8 + density * 1.9) * scale;
+        const near = Math.min(1, z * 3.4);
         const color = m.online > 0 ? colors.marker : colors.offline;
 
-        if (m.online > 0 && !reduced) {
-          const t = (now / 2800 + markerPhase(m.code)) % 1;
-          ctx.globalAlpha = (1 - t) * (1 - t) * 0.55 * near;
-          ctx.strokeStyle = color;
-          ctx.lineWidth = Math.max(1.25, 1.15 * scale);
+        if (m.online > 0) {
+          // Soft stationary bloom halo around the beacon
+          const bloomR = bead * (3.6 + density * 0.9);
+          const bloom = ctx.createRadialGradient(sx, sy, bead * 0.2, sx, sy, bloomR);
+          bloom.addColorStop(0, color);
+          bloom.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.globalAlpha = near * (colors.dark ? 0.34 : 0.30);
+          ctx.fillStyle = bloom;
           ctx.beginPath();
-          ctx.arc(x, y, bead + 1.5 * scale + t * 15 * scale, 0, Math.PI * 2);
-          ctx.stroke();
+          ctx.arc(sx, sy, bloomR, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Calm staggered double pulse wave
+          if (!reduced) {
+            const basePhase = stableHash(m.code);
+            for (let wave = 0; wave < 2; wave += 1) {
+              const t = (now / 3200 + basePhase + wave * 0.5) % 1;
+              ctx.globalAlpha = (1 - t) * (1 - t) * (colors.dark ? 0.44 : 0.38) * near;
+              ctx.strokeStyle = color;
+              ctx.lineWidth = Math.max(1, 1.05 * scale);
+              ctx.beginPath();
+              ctx.arc(sx, sy, bead + (1.4 + t * (14 + density * 5)) * scale, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          }
         }
-        ctx.globalAlpha = near * 0.95;
-        ctx.fillStyle = colors.sphere;
-        ctx.beginPath();
-        ctx.arc(x, y, bead + 1.8 * scale, 0, Math.PI * 2);
-        ctx.fill();
+
+        // Core beacon + subtle crisp white optical center
+        ctx.globalAlpha = near * 0.96;
         ctx.fillStyle = color;
         ctx.beginPath();
-        ctx.arc(x, y, bead, 0, Math.PI * 2);
+        ctx.arc(sx, sy, bead, 0, Math.PI * 2);
         ctx.fill();
-        if (m.count > 1) counts.push({ count: m.count, x, y, bead, near });
+
+        if (m.online > 0) {
+          ctx.globalAlpha = near * (colors.dark ? 0.88 : 0.92);
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(sx, sy, Math.max(1.1, bead * 0.38), 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
-      drawCounts(counts, cx, cy, scale);
       ctx.globalAlpha = 1;
     };
 

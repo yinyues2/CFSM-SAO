@@ -153,11 +153,16 @@
   --ring: rgba(59, 130, 246, 0.35);
 
   /* 右侧点阵背景地球配色 */
-  --globe-sphere: #e4e8ef;
+  --globe-sphere-lit: rgba(255, 255, 255, 0.90);
+  --globe-sphere-mid: rgba(235, 240, 248, 0.72);
+  --globe-sphere-edge: rgba(214, 224, 238, 0.56);
   --globe-land: #334155;
-  --globe-rim: #18181b;
+  --globe-grid: rgba(51, 65, 85, 0.11);
+  --globe-rim: rgba(15, 23, 42, 0.09);
+  --globe-glow: rgba(16, 185, 129, 0.14);
   --globe-marker: var(--theme-accent, #059669);
-  --globe-offline: #71717a;
+  --globe-arc: var(--theme-accent, #059669);
+  --globe-offline: #94a3b8;
 
   --canvas-glow: none;
 }
@@ -290,11 +295,16 @@
   --ring: rgba(83, 155, 245, 0.5);
 
   /* 右侧点阵背景地球配色 */
-  --globe-sphere: #14171f;
+  --globe-sphere-lit: #1c2333;
+  --globe-sphere-mid: #111620;
+  --globe-sphere-edge: #0a0d14;
   --globe-land: #cbd5e1;
-  --globe-rim: #f4f4f5;
+  --globe-grid: rgba(203, 213, 225, 0.115);
+  --globe-rim: rgba(226, 232, 240, 0.14);
+  --globe-glow: rgba(16, 185, 129, 0.22);
   --globe-marker: var(--theme-accent, #10b981);
-  --globe-offline: #6b7280;
+  --globe-arc: var(--theme-accent, #10b981);
+  --globe-offline: #64748b;
 
   --canvas-glow: none;
 }
@@ -349,6 +359,7 @@
   --theme-accent-glow: rgba(130, 221, 45, 0.25);
   --theme-accent-contrast: #ffffff;
   --theme-accent-text: #3d6e15;
+  --globe-glow: rgba(130, 221, 45, 0.15);
 }
 
 :root[data-appearance="dark"][data-palette="aurora"],
@@ -361,6 +372,7 @@
   --theme-accent-glow: rgba(130, 221, 45, 0.35);
   --theme-accent-contrast: #121214;
   --theme-accent-text: #b9ff66;
+  --globe-glow: rgba(130, 221, 45, 0.22);
 }
 
 /* 2. 命运石之门 (divergence) */
@@ -373,6 +385,7 @@
   --theme-accent-glow: rgba(249, 115, 22, 0.25);
   --theme-accent-contrast: #ffffff;
   --theme-accent-text: #c2410c;
+  --globe-glow: rgba(234, 88, 12, 0.14);
 }
 
 :root[data-appearance="dark"][data-palette="divergence"],
@@ -385,6 +398,7 @@
   --theme-accent-glow: rgba(255, 119, 0, 0.35);
   --theme-accent-contrast: #121214;
   --theme-accent-text: #ffaa47;
+  --globe-glow: rgba(255, 119, 0, 0.24);
 }
 
 /* 3. EVA (eva) */
@@ -397,6 +411,7 @@
   --theme-accent-glow: rgba(96, 40, 155, 0.25);
   --theme-accent-contrast: #ffffff;
   --theme-accent-text: #60289b;
+  --globe-glow: rgba(139, 92, 246, 0.15);
 }
 
 :root[data-appearance="dark"][data-palette="eva"],
@@ -409,6 +424,7 @@
   --theme-accent-glow: rgba(139, 92, 246, 0.35);
   --theme-accent-contrast: #121214;
   --theme-accent-text: #c4b5fd;
+  --globe-glow: rgba(139, 92, 246, 0.24);
 }
 
 /* 4. 经典标准 / 默认 (default) */
@@ -421,6 +437,7 @@
   --theme-accent-glow: rgba(16, 185, 129, 0.25);
   --theme-accent-contrast: #ffffff;
   --theme-accent-text: #059669;
+  --globe-glow: rgba(16, 185, 129, 0.14);
 }
 
 :root[data-appearance="dark"][data-palette="default"],
@@ -433,4 +450,5 @@
   --theme-accent-glow: rgba(16, 185, 129, 0.35);
   --theme-accent-contrast: #121214;
   --theme-accent-text: #6ee7b7;
+  --globe-glow: rgba(16, 185, 129, 0.22);
 }

@@ -16,6 +16,16 @@ export interface GlobeMarker extends RegionMarker {
   online: number;
 }
 
+export interface GlobeArc {
+  id: string;
+  from: GlobeMarker;
+  to: GlobeMarker;
+  /** Great-circle angular separation in radians. */
+  angle: number;
+  /** Precomputed 3D points `[x0, y0, z0, x1, y1, z1, ...]` along the elevated geodesic arc. */
+  points: Float32Array;
+}
+
 export interface Region {
   lon: number;
   lat: number;
@@ -206,4 +216,145 @@ export function buildGlobeMarkers(
   return Array.from(byCode.values()).sort(
     (left, right) => right.count - left.count || left.code.localeCompare(right.code),
   );
+}
+
+/** Convert geographic coordinates (degrees) to a unit 3D vector in Earth frame. */
+export function latLonToVec(lat: number, lon: number): readonly [number, number, number] {
+  const p = lat * RAD;
+  const l = lon * RAD;
+  return [Math.cos(p) * Math.sin(l), Math.sin(p), Math.cos(p) * Math.cos(l)];
+}
+
+/**
+ * Sample an elevated great-circle geodesic arc between two unit vectors on the sphere.
+ * Longer intercontinental hops arch smoothly higher above the surface.
+ */
+function sampleElevatedArc(
+  a: readonly [number, number, number],
+  b: readonly [number, number, number],
+  angle: number,
+  segments = 28,
+): Float32Array {
+  const sinTheta = Math.sin(angle);
+  const peakAltitude = clamp(0.045 + (angle / Math.PI) * 0.15, 0.055, 0.165);
+  const out = new Float32Array((segments + 1) * 3);
+
+  for (let i = 0; i <= segments; i += 1) {
+    const t = i / segments;
+    let x: number;
+    let y: number;
+    let z: number;
+    if (sinTheta > 1e-5) {
+      const wa = Math.sin((1 - t) * angle) / sinTheta;
+      const wb = Math.sin(t * angle) / sinTheta;
+      x = a[0] * wa + b[0] * wb;
+      y = a[1] * wa + b[1] * wb;
+      z = a[2] * wa + b[2] * wb;
+    } else {
+      x = a[0] + (b[0] - a[0]) * t;
+      y = a[1] + (b[1] - a[1]) * t;
+      z = a[2] + (b[2] - a[2]) * t;
+      const inv = 1 / (Math.hypot(x, y, z) || 1);
+      x *= inv;
+      y *= inv;
+      z *= inv;
+    }
+    const lift = 1 + peakAltitude * Math.sin(Math.PI * t);
+    out[i * 3] = x * lift;
+    out[i * 3 + 1] = y * lift;
+    out[i * 3 + 2] = z * lift;
+  }
+
+  return out;
+}
+
+const MAX_GLOBE_ARCS = 6;
+const MIN_ARC_ANGLE_RAD = 12 * RAD;
+const MAX_ARC_ANGLE_RAD = 138 * RAD;
+
+/**
+ * Build a deterministic, uncluttered set of inter-region great-circle arcs
+ * connecting active online clusters (capped at MAX_GLOBE_ARCS).
+ */
+export function buildGlobeArcs(markers: readonly GlobeMarker[]): GlobeArc[] {
+  const active = markers.filter((m) => m.online > 0).slice(0, 10);
+  if (active.length < 2) return [];
+
+  const vecs = active.map((m) => latLonToVec(m.lat, m.lon));
+  interface Pair {
+    i: number;
+    j: number;
+    angle: number;
+    weight: number;
+  }
+  const pairs: Pair[] = [];
+  for (let i = 0; i < active.length; i += 1) {
+    for (let j = i + 1; j < active.length; j += 1) {
+      const a = vecs[i]!;
+      const b = vecs[j]!;
+      const dot = clamp(a[0] * b[0] + a[1] * b[1] + a[2] * b[2], -1, 1);
+      const angle = Math.acos(dot);
+      if (angle < MIN_ARC_ANGLE_RAD || angle > MAX_ARC_ANGLE_RAD) continue;
+      pairs.push({
+        i,
+        j,
+        angle,
+        weight: active[i]!.count + active[j]!.count,
+      });
+    }
+  }
+  if (pairs.length === 0) return [];
+
+  const chosen: Pair[] = [];
+  const chosenKeys = new Set<string>();
+  const degree = new Int32Array(active.length);
+
+  const tryAdd = (pair: Pair): boolean => {
+    const key = `${pair.i}:${pair.j}`;
+    if (chosenKeys.has(key)) return false;
+    if (chosen.length >= MAX_GLOBE_ARCS) return false;
+    if (degree[pair.i]! >= 3 || degree[pair.j]! >= 3) return false;
+    chosenKeys.add(key);
+    chosen.push(pair);
+    degree[pair.i]! += 1;
+    degree[pair.j]! += 1;
+    return true;
+  };
+
+  // Pass 1: give each region a clean neighbor link (Kruskal-like shortest first) for visual continuity.
+  const byShortest = [...pairs].sort((a, b) => a.angle - b.angle);
+  const parent = Array.from({ length: active.length }, (_, idx) => idx);
+  const find = (x: number): number => {
+    let r = x;
+    while (parent[r] !== r) r = parent[r]!;
+    return r;
+  };
+  for (const pair of byShortest) {
+    const ri = find(pair.i);
+    const rj = find(pair.j);
+    if (ri !== rj && tryAdd(pair)) {
+      parent[ri] = rj;
+    }
+  }
+
+  // Pass 2: enrich with high-value intercontinental backbone arcs (45°–125°).
+  const byBackbone = [...pairs]
+    .filter((p) => p.angle >= 45 * RAD && p.angle <= 125 * RAD)
+    .sort((a, b) => b.weight - a.weight || a.angle - b.angle);
+  for (const pair of byBackbone) {
+    if (chosen.length >= MAX_GLOBE_ARCS) break;
+    tryAdd(pair);
+  }
+
+  return chosen.map((pair) => {
+    const from = active[pair.i]!;
+    const to = active[pair.j]!;
+    return {
+      id: `${from.code}-${to.code}`,
+      from,
+      to,
+      angle: pair.angle,
+      points: sampleElevatedArc(vecs[pair.i]!, vecs[pair.j]!, pair.angle),
+    };
+  });
 }

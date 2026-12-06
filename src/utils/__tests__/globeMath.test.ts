@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildGlobeArcs,
   buildGlobeMarkers,
   cruiseLat,
   nearestRegion,
@@ -97,5 +98,33 @@ describe("globeMath geometry and fleet clustering", () => {
     expect(markers).toHaveLength(2);
     expect(markers[0]).toMatchObject({ code: "US", count: 3, online: 3 });
     expect(markers[1]).toMatchObject({ code: "JP", count: 2, online: 1 });
+  });
+
+  it("builds deterministic elevated geodesic arcs for online clusters within limits", () => {
+    const markers = buildGlobeMarkers([
+      { region: "US", online: true },
+      { region: "US", online: true },
+      { region: "JP", online: true },
+      { region: "CN", online: true },
+      { region: "DE", online: true },
+      { region: "ES", online: true },
+      { region: "KR", online: false },
+    ]);
+    const arcs = buildGlobeArcs(markers);
+    expect(arcs.length).toBeGreaterThanOrEqual(4);
+    expect(arcs.length).toBeLessThanOrEqual(6);
+    for (const arc of arcs) {
+      // Excluded offline KR
+      expect(arc.from.code).not.toBe("KR");
+      expect(arc.to.code).not.toBe("KR");
+      // Midpoint is elevated above unit sphere (r > 1.04)
+      const midIdx = Math.floor(arc.points.length / 6) * 3;
+      const midRadius = Math.hypot(
+        arc.points[midIdx]!,
+        arc.points[midIdx + 1]!,
+        arc.points[midIdx + 2]!,
+      );
+      expect(midRadius).toBeGreaterThan(1.04);
+    }
   });
 });

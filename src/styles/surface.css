@@ -11,19 +11,19 @@
 }
 
 .sao-bg-globe-anchor {
-  --bg-globe-size: clamp(540px, 78vmin, 920px);
+  --bg-globe-size: clamp(620px, 88vmin, 1040px);
   position: absolute;
   top: 52%;
-  right: calc(var(--bg-globe-size) * -0.14);
+  right: calc(var(--bg-globe-size) * -0.17);
   width: var(--bg-globe-size);
   height: var(--bg-globe-size);
   transform: translateY(-50%);
-  opacity: 0.9;
+  opacity: 0.94;
   transition: opacity 240ms ease;
 }
 
 :root[data-appearance="dark"] .sao-bg-globe-anchor {
-  opacity: 0.92;
+  opacity: 0.96;
 }
 
 .sao-bg-globe-canvas {
@@ -34,18 +34,18 @@
 
 @media (max-width: 1023px) {
   .sao-bg-globe-anchor {
-    --bg-globe-size: clamp(440px, 72vmin, 660px);
-    right: calc(var(--bg-globe-size) * -0.22);
-    opacity: 0.82;
+    --bg-globe-size: clamp(500px, 80vmin, 740px);
+    right: calc(var(--bg-globe-size) * -0.24);
+    opacity: 0.85;
   }
 }
 
 @media (max-width: 639px) {
   .sao-bg-globe-anchor {
-    --bg-globe-size: clamp(340px, 84vw, 460px);
+    --bg-globe-size: clamp(390px, 94vw, 520px);
     top: 44%;
-    right: calc(var(--bg-globe-size) * -0.32);
-    opacity: 0.7;
+    right: calc(var(--bg-globe-size) * -0.34);
+    opacity: 0.72;
   }
 }
 

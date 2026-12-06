@@ -3,7 +3,10 @@ import { useMinuteClock } from "@/hooks/useClock";
 import { useCarrierNames } from "@/hooks/usePublicConfig";
 import { useThemeSettings } from "@/hooks/useThemeSettings";
 import {
+  getAllPingUuids,
   getPingHistorySnapshot,
+  getPingStoreVersion,
+  subscribeAllPingHistory,
   subscribePingHistory,
   PING_WINDOW_MS,
   SAMPLE_TTL_MS,
@@ -369,6 +372,57 @@ export function useAllPingLineOverrides(): PingLineOverridesByNode {
   );
 }
 
+export function useAllPingOverview(): {
+  multiLines: Map<string, HomepagePingLine[]>;
+  singleItems: Map<string, PingOverviewItem>;
+} {
+  const pingVersion = useSyncExternalStore(
+    subscribeAllPingHistory,
+    getPingStoreVersion,
+    getPingStoreVersion,
+  );
+
+  const {
+    homepageMultiPingTaskIds,
+    homepagePingLineOverrides,
+    homepagePingLineTaskIdsByNode,
+  } = useThemeSettings();
+  const localLineOverrides = useAllPingLineOverrides();
+  const carrierNames = useCarrierNames();
+
+  return useMemo(() => {
+    const multiLines = new Map<string, HomepagePingLine[]>();
+    const singleItems = new Map<string, PingOverviewItem>();
+    if (pingVersion < 0) return { multiLines, singleItems };
+    const uuids = getAllPingUuids();
+    for (const uuid of uuids) {
+      const samples = getPingHistorySnapshot(uuid);
+      const nodeTaskIds = nodePingTaskIds(
+        homepagePingLineTaskIdsByNode,
+        uuid,
+        homepageMultiPingTaskIds,
+      );
+      const siteOverrides = nodePingLineOverrides(homepagePingLineOverrides, uuid);
+      const localOverrides = nodePingLineOverrides(localLineOverrides, uuid);
+      const resolved = resolveNodePingLineTaskIds(
+        resolveNodePingLineTaskIds(nodeTaskIds, siteOverrides),
+        localOverrides,
+      );
+      const taskIds = filterEnabledPingTaskIds(resolved, listEnabledPingTaskIds(samples));
+      const lines = getCachedLines(uuid, taskIds, samples, undefined, carrierNames);
+      multiLines.set(uuid, lines);
+    }
+    return { multiLines, singleItems };
+  }, [
+    pingVersion,
+    carrierNames,
+    homepageMultiPingTaskIds,
+    homepagePingLineOverrides,
+    homepagePingLineTaskIdsByNode,
+    localLineOverrides,
+  ]);
+}
+
 /**
  * 多线路模式下这台节点实际显示哪几条线路，三层叠：这台节点自己的线路表
  * （`homepagePingLineTaskIdsByNode`，没配就退回站点的 `homepageMultiPingTaskIds`）打底 →
@@ -401,19 +455,31 @@ export function useNodeMultiPingTaskIds(uuid: string): readonly number[] {
   // 只显示这台真正启用的线路：站长把某一路的探测目标填成 `'0'`（或压根没配）时，后端对该槽位
   // 下发 `false`，这一行就该从卡片上消失，而不是画成一行「—」。
   const enabledTaskIds = useEnabledPingTaskIds(uuid);
-  return useMemo(() => {
-    if (enabledTaskIds.length === 0) return resolved;
-    const shown = resolved.filter((taskId) => enabledTaskIds.includes(taskId));
-    if (shown.length > 0) return shown;
-    // 站点线路表里的那几路这台都没启用（典型：只走中转的落地机，三网填了 '0'）——
-    // 直接用它真正启用的那几路，顺序按线路表。
-    return enabledTaskIds;
-  }, [enabledTaskIds, resolved]);
+  return useMemo(
+    () => filterEnabledPingTaskIds(resolved, enabledTaskIds),
+    [enabledTaskIds, resolved],
+  );
 }
 
 const EMPTY_TASK_IDS: readonly number[] = [];
-
 const availableTaskIdsCache = new WeakMap<object, readonly number[]>();
+const enabledTaskIdsCache = new WeakMap<object, readonly number[]>();
+
+/**
+ * 按节点实际启用的线路过滤多线列表：
+ * - `enabledTaskIds` 为空（尚未收到样本）时原样保留 `resolved`；
+ * - 至少命中一条时按 `resolved` 顺序保留启用的线路；
+ * - 全部未命中（典型：只走中转的落地机，三网填了 `'0'`）时直接返回 `enabledTaskIds`。
+ */
+export function filterEnabledPingTaskIds(
+  resolved: readonly number[],
+  enabledTaskIds: readonly number[],
+): readonly number[] {
+  if (enabledTaskIds.length === 0) return resolved;
+  const shown = resolved.filter((taskId) => enabledTaskIds.includes(taskId));
+  if (shown.length > 0) return shown;
+  return enabledTaskIds;
+}
 
 /**
  * 这台节点有数据的线路（缓冲区里至少一个样本有值，探测失败的负值也算），按线路表顺序。
@@ -440,19 +506,29 @@ export function useAvailablePingTaskIds(uuid: string, enabled = true): readonly 
 }
 
 /**
- * 这台节点**当前启用**的线路：看最新一帧里哪些 `ping_*` 不是 `false`。
+ * 这台节点**当前启用**的线路：看最新一帧里哪些 `ping_*` / `loss_*` 不是 `false`（→ null）。
  *
  * 后端对一个没配探测目标的槽位下发 `false`（→ null），站长把某一路的探测目标填成 `'0'`
  * 也是同一个结果。这类行画出来只会是「无样本」，所以卡片干脆不显示它。
  */
+export function listEnabledPingTaskIds(
+  samples: readonly PingLiveSample[],
+): readonly number[] {
+  if (samples.length === 0) return EMPTY_TASK_IDS;
+  const cached = enabledTaskIdsCache.get(samples);
+  if (cached) return cached;
+  const last = samples[samples.length - 1]!;
+  const taskIds = CARRIER_TASKS.filter(
+    (task) =>
+      last.ping[task.key] != null ||
+      last.ping[LOSS_KEY_BY_CARRIER[task.key]] != null,
+  ).map((task) => task.id);
+  enabledTaskIdsCache.set(samples, taskIds);
+  return taskIds;
+}
+
 export function useEnabledPingTaskIds(uuid: string, enabled = true): readonly number[] {
-  const samples = usePingSamples(uuid, enabled);
-  return useMemo(() => {
-    const last = samples.length > 0 ? samples[samples.length - 1] : null;
-    if (!last) return EMPTY_TASK_IDS;
-    // 后端对未配置的槽位下发 `false`，schema 统一转成 null；`null` 就是「这一路没启用」。
-    return CARRIER_TASKS.filter((task) => last.ping[task.key] != null).map((task) => task.id);
-  }, [samples]);
+  return listEnabledPingTaskIds(usePingSamples(uuid, enabled));
 }
 
 /**

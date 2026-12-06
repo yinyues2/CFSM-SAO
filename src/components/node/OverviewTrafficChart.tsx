@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatByteRate, formatByteRateLabel } from "@/utils/format";
+import { usePreferences } from "@/hooks/usePreferences";
+import { useThemeSettings } from "@/hooks/useThemeSettings";
+import type { MatrixColorTheme } from "@/utils/themeSettings";
 
 interface SingleTrafficPoint {
   time: number;
@@ -49,6 +52,139 @@ function getNiceRateCeiling(value: number): number {
   return Math.ceil(value / GIB) * GIB;
 }
 
+export interface TrafficChartDirectionStyle {
+  color: string;
+  gradientTop: string;
+  gradientBottom: string;
+  haloRgba: string;
+}
+
+export interface TrafficChartPalette {
+  up: TrafficChartDirectionStyle;
+  down: TrafficChartDirectionStyle;
+}
+
+export function getTrafficChartThemeStyles(
+  theme: MatrixColorTheme = "default",
+  isDark = true,
+): TrafficChartPalette {
+  switch (theme) {
+    case "eva":
+      return {
+        // 上行：EVA 初号机紫 (Unit-01 Purple)
+        up: isDark
+          ? {
+              color: "#8b5cf6",
+              gradientTop: "rgba(139, 92, 246, 0.26)",
+              gradientBottom: "rgba(139, 92, 246, 0.01)",
+              haloRgba: "rgba(139, 92, 246, 0.35)",
+            }
+          : {
+              color: "#7c3aed",
+              gradientTop: "rgba(124, 58, 237, 0.22)",
+              gradientBottom: "rgba(124, 58, 237, 0.01)",
+              haloRgba: "rgba(124, 58, 237, 0.25)",
+            },
+        // 下行：EVA 初号机荧光能量绿 (Neon Energy Green)
+        down: isDark
+          ? {
+              color: "#00ff66",
+              gradientTop: "rgba(0, 255, 102, 0.22)",
+              gradientBottom: "rgba(0, 255, 102, 0.01)",
+              haloRgba: "rgba(0, 255, 102, 0.30)",
+            }
+          : {
+              color: "#059669",
+              gradientTop: "rgba(5, 150, 105, 0.22)",
+              gradientBottom: "rgba(5, 150, 105, 0.01)",
+              haloRgba: "rgba(5, 150, 105, 0.25)",
+            },
+      };
+
+    case "divergence":
+      return {
+        // 上行：电离白炽金 (Incandescent Ionization Gold)
+        up: isDark
+          ? {
+              color: "#facc15",
+              gradientTop: "rgba(250, 204, 21, 0.24)",
+              gradientBottom: "rgba(250, 204, 21, 0.01)",
+              haloRgba: "rgba(250, 204, 21, 0.32)",
+            }
+          : {
+              color: "#d97706",
+              gradientTop: "rgba(217, 119, 6, 0.22)",
+              gradientBottom: "rgba(217, 119, 6, 0.01)",
+              haloRgba: "rgba(217, 119, 6, 0.25)",
+            },
+        // 下行：辉光管氖气放电暖橙 (Nixie Tube Neon Orange)
+        down: isDark
+          ? {
+              color: "#ff7700",
+              gradientTop: "rgba(255, 119, 0, 0.26)",
+              gradientBottom: "rgba(255, 119, 0, 0.01)",
+              haloRgba: "rgba(255, 119, 0, 0.35)",
+            }
+          : {
+              color: "#ea580c",
+              gradientTop: "rgba(234, 88, 12, 0.22)",
+              gradientBottom: "rgba(234, 88, 12, 0.01)",
+              haloRgba: "rgba(234, 88, 12, 0.25)",
+            },
+      };
+
+    case "aurora":
+      return {
+        // 上行：取自方格矩阵中载绿（青柠中绿），上下行拉开明度与深浅层次
+        up: isDark
+          ? {
+              color: "#5b9528",
+              gradientTop: "rgba(91, 149, 40, 0.28)",
+              gradientBottom: "rgba(91, 149, 40, 0.01)",
+              haloRgba: "rgba(91, 149, 40, 0.35)",
+            }
+          : {
+              color: "#72c627",
+              gradientTop: "rgba(114, 198, 39, 0.22)",
+              gradientBottom: "rgba(114, 198, 39, 0.01)",
+              haloRgba: "rgba(114, 198, 39, 0.25)",
+            },
+        // 下行：取自方格矩阵高载极光绿（深色高亮发光翡绿 / 浅色纯正深翡绿）
+        down: isDark
+          ? {
+              color: "#89c852",
+              gradientTop: "rgba(137, 200, 82, 0.28)",
+              gradientBottom: "rgba(137, 200, 82, 0.01)",
+              haloRgba: "rgba(137, 200, 82, 0.35)",
+            }
+          : {
+              color: "#58a021",
+              gradientTop: "rgba(88, 160, 33, 0.22)",
+              gradientBottom: "rgba(88, 160, 33, 0.01)",
+              haloRgba: "rgba(88, 160, 33, 0.25)",
+            },
+      };
+
+    case "default":
+    default:
+      // 经典标准：保持现状，常规监控蓝 (Up) / 活跃传输纯正翠绿 (Down)
+      return {
+        up: {
+          color: "#3b82f6",
+          gradientTop: "rgba(59, 130, 246, 0.22)",
+          gradientBottom: "rgba(59, 130, 246, 0.01)",
+          haloRgba: "rgba(59, 130, 246, 0.25)",
+        },
+        down: {
+          color: "#22c55e",
+          gradientTop: "rgba(34, 197, 94, 0.22)",
+          gradientBottom: "rgba(34, 197, 94, 0.01)",
+          haloRgba: "rgba(34, 197, 94, 0.25)",
+        },
+      };
+  }
+}
+
 function SingleTrafficCard({
   title,
   direction,
@@ -57,6 +193,7 @@ function SingleTrafficCard({
   gradientTop,
   gradientBottom,
   haloRgba,
+  isDark = true,
 }: {
   title: string;
   direction: "up" | "down";
@@ -65,6 +202,7 @@ function SingleTrafficCard({
   gradientTop: string;
   gradientBottom: string;
   haloRgba: string;
+  isDark?: boolean;
 }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -100,15 +238,17 @@ function SingleTrafficCard({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const rect = canvas.getBoundingClientRect();
-    const width = rect.width;
-    const height = rect.height;
+    const wrap = wrapRef.current;
+    // 使用容器实际 CSS 布局尺寸（clientWidth / clientHeight），彻底免疫 3D rotateY 投影形变
+    const width = wrap ? wrap.clientWidth : canvas.clientWidth;
+    const height = wrap ? wrap.clientHeight : canvas.clientHeight;
 
-    if (width === 0 || height === 0) {
+    // 当面处于翻转背面隐藏 (is-hidden-face) 或尚未挂载具有实际尺寸时暂不绘制，杜绝生成拉伸模糊畸变缓存
+    if (width <= 20 || height <= 20) {
       return;
     }
 
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
     const pixelWidth = Math.max(1, Math.round(width * dpr));
     const pixelHeight = Math.max(1, Math.round(height * dpr));
 
@@ -192,7 +332,7 @@ function SingleTrafficCard({
     }
 
     if (points.length > 1) {
-      const isDark = typeof document !== "undefined" && document.documentElement.dataset.appearance === "dark";
+      const effectiveDark = isDark ?? (typeof document !== "undefined" && document.documentElement.dataset.appearance === "dark");
       const hoverIdx = hoverIndexRef.current;
 
       // 绘制悬浮垂直高亮轴
@@ -200,7 +340,7 @@ function SingleTrafficCard({
         const hoverX = paddingLeft + (hoverIdx / (points.length - 1)) * plotWidth;
         const barWidth = 18;
 
-        ctx.fillStyle = isDark ? "rgba(255, 255, 255, 0.06)" : haloRgba;
+        ctx.fillStyle = effectiveDark ? "rgba(255, 255, 255, 0.06)" : haloRgba;
         ctx.beginPath();
         if (typeof ctx.roundRect === "function") {
           ctx.roundRect(hoverX - barWidth / 2, paddingTop - 2, barWidth, plotHeight + 4, 5);
@@ -209,7 +349,7 @@ function SingleTrafficCard({
         }
         ctx.fill();
 
-        ctx.strokeStyle = isDark ? "rgba(255, 255, 255, 0.28)" : color;
+        ctx.strokeStyle = effectiveDark ? "rgba(255, 255, 255, 0.28)" : color;
         ctx.lineWidth = 1;
         ctx.setLineDash([2, 2]);
         ctx.beginPath();
@@ -271,7 +411,7 @@ function SingleTrafficCard({
         ctx.stroke();
       });
     }
-  }, [color, gradientBottom, gradientTop, haloRgba, rate]);
+  }, [color, gradientBottom, gradientTop, haloRgba, isDark, rate]);
 
   // 当依赖更新时立即重绘
   useEffect(() => {
@@ -303,11 +443,13 @@ function SingleTrafficCard({
     }
 
     window.addEventListener("resize", handleResize, { passive: true });
+    window.addEventListener("sao:cluster-flip", handleResize);
 
     return () => {
       if (resizeRafId !== null) cancelAnimationFrame(resizeRafId);
       if (ro) ro.disconnect();
       window.removeEventListener("resize", handleResize);
+      window.removeEventListener("sao:cluster-flip", handleResize);
     };
   }, [draw]);
 
@@ -416,10 +558,17 @@ function SingleTrafficCard({
 export function OverviewTrafficChart({
   netUp,
   netDown,
+  colorTheme: propColorTheme,
 }: {
   netUp: number;
   netDown: number;
+  colorTheme?: MatrixColorTheme;
 }) {
+  const { resolvedAppearance } = usePreferences();
+  const themeSettings = useThemeSettings();
+  const isDark = resolvedAppearance === "dark";
+  const activeTheme = propColorTheme ?? themeSettings.matrixColorTheme ?? "default";
+  const styles = getTrafficChartThemeStyles(activeTheme, isDark);
   const totalRate = formatByteRate(netUp + netDown);
 
   return (
@@ -440,19 +589,21 @@ export function OverviewTrafficChart({
           title="上行网络"
           direction="up"
           rate={netUp}
-          color="#3b82f6"
-          gradientTop="rgba(59, 130, 246, 0.22)"
-          gradientBottom="rgba(59, 130, 246, 0.01)"
-          haloRgba="rgba(59, 130, 246, 0.25)"
+          color={styles.up.color}
+          gradientTop={styles.up.gradientTop}
+          gradientBottom={styles.up.gradientBottom}
+          haloRgba={styles.up.haloRgba}
+          isDark={isDark}
         />
         <SingleTrafficCard
           title="下行网络"
           direction="down"
           rate={netDown}
-          color="#2f9e65"
-          gradientTop="rgba(47, 158, 101, 0.22)"
-          gradientBottom="rgba(47, 158, 101, 0.01)"
-          haloRgba="rgba(47, 158, 101, 0.25)"
+          color={styles.down.color}
+          gradientTop={styles.down.gradientTop}
+          gradientBottom={styles.down.gradientBottom}
+          haloRgba={styles.down.haloRgba}
+          isDark={isDark}
         />
       </div>
     </div>

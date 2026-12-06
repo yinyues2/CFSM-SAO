@@ -175,6 +175,7 @@ export async function getPublic(options?: RequestOptions): Promise<PublicConfig>
     version: config.version,
     latestVersion: config.last_workers_version,
     private_site: !config.is_public,
+    authorization: config.authorization,
     turnstile_enabled: config.turnstile_enabled,
     turnstile_site_key: config.turnstile_site_key,
     verified: config.verified,
@@ -258,12 +259,13 @@ export function getInitialAuth(): Me {
 
 /**
  * CF-Server-Monitor 没有 `/api/me`：登录态由 `/api/config` 的 `authorization` 决定。
+ *
+ * 兼容两种认证通道：
+ * 1. 传统面板登录：通过 Authorization Header 附带 JWT Token；
+ * 2. 外部网关验证（如 Cloudflare Access）：通过 Session Cookie 完成验证，前端本地无 JWT。
  */
 export async function getMe(options?: RequestOptions): Promise<Me> {
   const token = getJwtToken();
-  if (!token) {
-    return { logged_in: false, username: "", uuid: "" };
-  }
   const config = await getSiteConfig(options);
   if (!config.authorization) {
     return { logged_in: false, username: "", uuid: "" };
@@ -499,11 +501,10 @@ function backfillPingBuffer(serverId: string, rows: HistoryRow[]): void {
  * 折中：每次页面加载（以及每 15 分钟、标签页重新可见时）对每台可见节点查一次历史，
  * 把真实采样灌进缓冲区。一次会话十几条请求，不是轮询。
  *
- * `hours` 只能取后端允许的值（0.167 / 0.5 / 1 / 6 / 12 / 24），其余一律 400。
+ * `hours` 经 `normalizeHistoryHours` 对齐后端允许值（0.167 / 0.5 / 1 / 6 / 12 / 24），避免 400。
  */
 export async function backfillPingHistory(serverId: string, hours = 6): Promise<void> {
-  const rows = await requestHistoryRows(serverId, hours);
-  backfillPingBuffer(serverId, rows);
+  await fetchHistoryRows(serverId, hours);
 }
 
 async function fetchHistoryRows(

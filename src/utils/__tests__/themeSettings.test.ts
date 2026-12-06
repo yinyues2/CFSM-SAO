@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { normalizeThemeSettings } from "@/utils/themeSettings";
+import {
+  normalizeThemeSettings,
+  readStoredDarkBrandColor,
+  persistDarkBrandColor,
+} from "@/utils/themeSettings";
 
 describe("normalizeThemeSettings", () => {
   it("keeps mini and falls unknown saved view modes back to compact", () => {
@@ -19,14 +23,18 @@ describe("normalizeThemeSettings", () => {
     );
   });
 
-  it("defaults overview ratings on unless explicitly disabled, while asset rating defaults to false", () => {
+  it("normalizes overviewMicroVisualMode defaulting to dynamic and accepting static", () => {
+    expect(normalizeThemeSettings({}).overviewMicroVisualMode).toBe("dynamic");
+    expect(normalizeThemeSettings({ overviewMicroVisualMode: "static" }).overviewMicroVisualMode).toBe("static");
+    expect(normalizeThemeSettings({ overviewMicroVisualMode: "unknown" as never }).overviewMicroVisualMode).toBe("dynamic");
+  });
+
+  it("defaults overview ratings on unless explicitly disabled", () => {
     const defaults = normalizeThemeSettings({});
     expect(defaults.showOverviewRatings).toBe(true);
     expect(defaults.showBandwidthRating).toBe(true);
-    expect(defaults.showAssetRating).toBe(false);
 
     expect(normalizeThemeSettings({ showOverviewRatings: false }).showOverviewRatings).toBe(false);
-    expect(normalizeThemeSettings({ showAssetRating: true }).showAssetRating).toBe(true);
     expect(normalizeThemeSettings({ showBandwidthRating: false }).showBandwidthRating).toBe(false);
   });
 
@@ -93,5 +101,43 @@ describe("normalizeThemeSettings", () => {
   it("normalizes and trims adminNickname cleanly", () => {
     expect(normalizeThemeSettings({}).adminNickname).toBe("");
     expect(normalizeThemeSettings({ adminNickname: "  jerry  " }).adminNickname).toBe("jerry");
+  });
+
+  it("normalizes enableClusterFlip correctly with default true", () => {
+    expect(normalizeThemeSettings({ enableClusterFlip: true }).enableClusterFlip).toBe(true);
+    expect(normalizeThemeSettings({ enableClusterFlip: false }).enableClusterFlip).toBe(false);
+    expect(normalizeThemeSettings({}).enableClusterFlip).toBe(true);
+    expect(normalizeThemeSettings({ enableClusterFlip: undefined }).enableClusterFlip).toBe(true);
+  });
+
+  it("normalizes serverCardTemplate, defaulting to layered", () => {
+    expect(normalizeThemeSettings({}).serverCardTemplate).toBe("layered");
+    expect(normalizeThemeSettings({ serverCardTemplate: "layered" }).serverCardTemplate).toBe("layered");
+    expect(normalizeThemeSettings({ serverCardTemplate: "classic" }).serverCardTemplate).toBe("classic");
+    expect(normalizeThemeSettings({ serverCardTemplate: "unknown" as never }).serverCardTemplate).toBe("layered");
+  });
+
+  it("defaults enableDarkBrandColor to true and normalizes false when explicitly set", () => {
+    expect(normalizeThemeSettings({}).enableDarkBrandColor).toBe(true);
+    expect(normalizeThemeSettings(null).enableDarkBrandColor).toBe(true);
+    expect(normalizeThemeSettings({ enableDarkBrandColor: true }).enableDarkBrandColor).toBe(true);
+    expect(normalizeThemeSettings({ enableDarkBrandColor: false }).enableDarkBrandColor).toBe(false);
+  });
+
+  it("reads and persists dark brand color in localStorage", () => {
+    persistDarkBrandColor(false);
+    expect(readStoredDarkBrandColor()).toBe(false);
+    persistDarkBrandColor(true);
+    expect(readStoredDarkBrandColor()).toBe(true);
+  });
+
+  it("defaults showTrafficQuota to true and preserves homepagePingLineTaskIdsByNode", () => {
+    expect(normalizeThemeSettings({}).showTrafficQuota).toBe(true);
+    expect(normalizeThemeSettings({ showTrafficQuota: false }).showTrafficQuota).toBe(false);
+    expect(
+      normalizeThemeSettings({
+        homepagePingLineTaskIdsByNode: { "node-1": [5, 1] },
+      }).homepagePingLineTaskIdsByNode,
+    ).toEqual({ "node-1": [5, 1] });
   });
 });

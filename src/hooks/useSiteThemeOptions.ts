@@ -72,6 +72,7 @@ export function buildSiteThemeOptions({
       normalized.homepageMultiPingTaskIds,
       normalized.homepagePingLineOverrides,
       localLineOverrides,
+      normalized.homepagePingLineTaskIdsByNode,
     ),
     ...pickPaletteSettings(siteSettings, localSettings),
   };

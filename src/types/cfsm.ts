@@ -496,8 +496,8 @@ export const EMPTY_CARRIER_PING: CarrierPingSnapshot = Object.freeze(
 export type MatrixColorTheme =
   | "default"
   | "eva"
-  | "cyberpunk"
-  | "divergence";
+  | "divergence"
+  | "aurora";
 
 /** 方格矩阵开屏动效形式：laser-scan (激光横扫)、digital-rain (数码流雨) */
 export type MatrixBootEffect =
@@ -506,7 +506,38 @@ export type MatrixBootEffect =
   | "cyber-glitch"
   | "divergence-flux";
 
+/** 站点左上角品牌图标标识 */
+export type SiteBrandIconId =
+  | "sao-radar"
+  | "heartbeat"
+  | "skull"
+  | "broadcast"
+  | "clover"
+  | "ghost-3"
+  | "brand-google-podcasts"
+  | "diaper"
+  | "brand-soundcloud"
+  | "hand-little-finger";
+
 /** 用户自定义点阵预设（云端存储） */
+
+export type OverviewCardId =
+  | "connections"
+  | "cpu"
+  | "ram"
+  | "disk"
+  | "uptime"
+  | "asset"
+  | "nodes"
+  | "bandwidth"
+  | "swap"
+  | "process"
+  | "cores"
+  | "loss";
+
+/** 指标小卡呈现模式：智能切换 (桌面并存/移动保微图) | 图形卡片 (强制常驻微图) | 文字卡片 (经典文字明细) */
+export type OverviewCardVisualMode = "adaptive" | "visual" | "text";
+export type OverviewMicroVisualMode = "dynamic" | "static";
 
 export interface PingLatencyThresholds {
   excellent: number;
@@ -530,6 +561,7 @@ export interface PingLossThresholds {
 
 export interface PingLossColors {
   zero: string;
+  loss?: string;
   low: string;
   medium: string;
   high: string;
@@ -549,10 +581,28 @@ export interface UserMatrixPreset {
   createdAt: number;
 }
 
+export type ServerCardTemplate = "classic" | "layered";
+
+export type MetricColorKey =
+  | "cpu"
+  | "memory"
+  | "disk"
+  | "load"
+  | "swap"
+  | "speedIdle"
+  | "speedLow"
+  | "speedHigh"
+  | "speedMax"
+  | "trafficUp"
+  | "trafficDown";
+
 export interface ThemeSettings {
+  [key: string]: unknown;
+  carrierLossIncludedNodes?: string[];
   defaultAppearance?: "system" | "light" | "dark";
   desktopNodeViewMode?: "large" | "compact" | "mini" | "list";
   mobileNodeViewMode?: "large" | "compact" | "mini" | "list";
+  serverCardTemplate?: ServerCardTemplate;
   enableAdminButton?: boolean;
   showPingChart?: boolean;
   homepagePingBindings?: Record<string, string[]>;
@@ -561,18 +611,32 @@ export interface ThemeSettings {
   homepageMultiPingTaskIds?: number[];
   /** 站长在卡片上换好、「保存到后端」写上来的逐节点换线：`{ uuid: { 行号: 线路 id } }`。 */
   homepagePingLineOverrides?: Record<string, Record<string, number>>;
+  /** 逐节点的线路表：`{ uuid: [线路 id...] }`，没配的节点走 `homepageMultiPingTaskIds`。 */
+  homepagePingLineTaskIdsByNode?: Readonly<Record<string, readonly number[]>>;
     fakePingForUnbound?: boolean;
   pingLatencyThresholds?: Partial<PingLatencyThresholds>;
   pingLatencyColors?: Partial<PingLatencyColors>;
   pingLossThresholds?: Partial<PingLossThresholds>;
   pingLossColors?: Partial<PingLossColors>;
+  enablePingLossHatch?: boolean;
   trafficSpectrumColors?: Partial<TrafficSpectrumColors>;
+  metricColors?: Partial<Record<MetricColorKey, string>>;
   showHomeOverview?: boolean;
+  overviewCards?: OverviewCardId[];
+  overviewCardVisualMode?: OverviewCardVisualMode;
+  /** 首页易闲置指标卡（平均CPU/今日流量/活跃连接）微图呈现模式（已废弃全局单选，兼容旧配置）：动态真实数据(dynamic)、静态美化微图(static) */
+  overviewMicroVisualMode?: OverviewMicroVisualMode;
+  /** 单卡片独立静态微图呈现列表：包含在此数组中的卡片强制呈现静态美化微图，未包含的默认保持动态 */
+  overviewStaticCards?: OverviewCardId[];
+  overviewCardOrder?: OverviewCardId[];
+  overviewCardDisabled?: OverviewCardId[];
   showGroupTabs?: boolean;
   showRegionBar?: boolean;
   showCardGroup?: boolean;
   /** 首页右侧集群状态卡片的展示模式：经典上下双层（classic）、机架方格矩阵（nodes）。 */
   clusterOverviewMode?: "classic" | "nodes";
+  /** 是否允许点击集群状态卡片在趋势大盘与方格矩阵之间 3D 双面翻转（默认开启） */
+  enableClusterFlip?: boolean;
   /** 机架方格矩阵配色风格。 */
   matrixColorTheme?: MatrixColorTheme;
   /** 模拟数据填充空闲机位插槽。 */
@@ -587,16 +651,22 @@ export interface ThemeSettings {
   matrixUserPresets?: UserMatrixPreset[];
   homeGroupOrder?: string[];
   enableHomeSort?: boolean;
-  homeSortField?: "default" | "name" | "speed" | "traffic" | "price";
+  homeSortField?: "default" | "name" | "uptime" | "speed" | "traffic" | "price";
   homeSortDirection?: "asc" | "desc";
+  /** 季节限定开关：开启后全站飘落点阵雪花动效。 */
+  enableSeasonalSnow?: boolean;
+  /** 站点左上角品牌图标 */
+  siteBrandIcon?: SiteBrandIconId;
+  /** 深色模式彩色 LOGO 与站点名称开关（默认开启） */
+  enableDarkBrandColor?: boolean;
   showCostSummary?: boolean;
   showCostSummaryFloatingButton?: boolean;
   showOverviewRatings?: boolean;
   showBandwidthRating?: boolean;
-  showAssetRating?: boolean;
   bandwidthRatingLabels?: string;
-  assetRatingLabels?: string;
   compactShowTrafficTotal?: boolean;
+  /** 卡片上的流量阈值区块（剩余量文字 + 18 段光柱）及详情页总流量。 */
+  showTrafficQuota?: boolean;
   compactShowBilling?: boolean;
   compactShowUptime?: boolean;
   showConnections?: boolean;
@@ -608,6 +678,7 @@ export interface ThemeSettings {
     number | { amount?: number; paidCny?: number; acquiredAt?: string }
   >;
   costRateApiUrl?: string;
+  costCurrency?: "CNY" | "USD" | "EUR";
   showPriceForGuests?: boolean;
 }
 
@@ -764,6 +835,8 @@ export interface PublicConfig {
   version: string;
   latestVersion: string;
   private_site: boolean;
+  /** `/api/config.authorization`：当前请求是否已通过后端认证（含 Cloudflare Access 等外部 Cookie 鉴权）。 */
+  authorization: boolean;
   turnstile_enabled: boolean;
   turnstile_site_key: string;
   verified: boolean;

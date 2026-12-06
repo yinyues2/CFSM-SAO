@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   getPingHistorySnapshot,
+  getPingStoreVersion,
   resetPingLiveStore,
+  retainPingNodes,
   seedMeasuredHistory,
   seedPingHistory,
 } from "@/services/pingLiveStore";
@@ -72,5 +74,16 @@ describe("首页延迟条的窗口丢段与历史回填", () => {
     expect(buckets.filter((bucket) => bucket.value != null)).toHaveLength(
       HOMEPAGE_PING_BUCKET_COUNT,
     );
+  });
+
+  it("store 版本号在回填和节点剔除时递增，保证全局丢包概览实时响应", () => {
+    const v0 = getPingStoreVersion();
+    seedMeasuredHistory("node-c", measuredRows(10 * 60_000));
+    const v1 = getPingStoreVersion();
+    expect(v1).toBeGreaterThan(v0);
+
+    retainPingNodes([]);
+    const v2 = getPingStoreVersion();
+    expect(v2).toBeGreaterThan(v1);
   });
 });

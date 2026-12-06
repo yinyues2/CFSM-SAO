@@ -23,8 +23,8 @@ describe("selectStaleBackfillUuids", () => {
     expect(selectStaleBackfillUuids(["a"], now + TTL_MS + 1)).toEqual(["a"]);
   });
 
-  it("忽略空 uuid", () => {
-    expect(selectStaleBackfillUuids(["", "a"], 1_000)).toEqual(["a"]);
+  it("忽略空 uuid 并去重", () => {
+    expect(selectStaleBackfillUuids(["", "a", "a", "b"], 1_000)).toEqual(["a", "b"]);
   });
 
   it("一台节点的失败不会影响其他节点的判定", () => {

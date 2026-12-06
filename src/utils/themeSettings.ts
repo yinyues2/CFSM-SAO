@@ -1,4 +1,5 @@
 import type {
+  MetricColorKey,
   PingLatencyColors,
   PingLatencyThresholds,
   PingLossColors,
@@ -6,6 +7,7 @@ import type {
   ThemeSettings,
   TrafficSpectrumColors,
   UserMatrixPreset,
+  OverviewCardId,
 } from "@/types/cfsm";
 import {
   DEFAULT_COST_RATE_API_URL,
@@ -39,22 +41,91 @@ import {
   type PingLineOverridesByNode,
   type PingTaskIdsByNode,
 } from "@/utils/pingLineOverrides";
+import {
+  type SiteBrandIconId,
+  DEFAULT_SITE_BRAND_ICON,
+  isSiteBrandIconId,
+  SITE_BRAND_ICON_OPTIONS,
+} from "@/components/brand-icons";
+
+export {
+  type SiteBrandIconId,
+  DEFAULT_SITE_BRAND_ICON,
+  isSiteBrandIconId,
+  SITE_BRAND_ICON_OPTIONS,
+};
 
 export type Appearance = "system" | "light" | "dark";
 export type NodeViewMode = "large" | "compact" | "mini" | "list";
+export type ServerCardTemplate = "classic" | "layered";
+export const SERVER_CARD_TEMPLATES: readonly ServerCardTemplate[] = [
+  "classic",
+  "layered",
+] as const;
 export type ClusterOverviewMode = "classic" | "nodes";
 export type MatrixColorTheme =
   | "default"
   | "eva"
-  | "cyberpunk"
-  | "divergence";
+  | "divergence"
+  | "aurora";
 
 export const MATRIX_COLOR_THEMES: readonly MatrixColorTheme[] = [
   "default",
   "eva",
-  "cyberpunk",
   "divergence",
+  "aurora",
 ] as const;
+
+export const PALETTE_STORAGE_KEY = "komaritheme:palette";
+let memoryPalette: MatrixColorTheme | null = null;
+
+export function readStoredPalette(): MatrixColorTheme | null {
+  if (typeof localStorage !== "undefined") {
+    try {
+      const raw = localStorage.getItem(PALETTE_STORAGE_KEY);
+      if (isMatrixColorTheme(raw)) return raw;
+    } catch {}
+  }
+  return memoryPalette;
+}
+
+export function persistPalette(palette: MatrixColorTheme) {
+  memoryPalette = palette;
+  if (typeof localStorage !== "undefined") {
+    try {
+      localStorage.setItem(PALETTE_STORAGE_KEY, palette);
+    } catch {}
+  }
+}
+
+export const DARK_BRAND_COLOR_STORAGE_KEY = "komaritheme:dark_brand_color";
+let memoryDarkBrandColor: boolean | null = null;
+
+export function readStoredDarkBrandColor(): boolean | null {
+  if (typeof localStorage !== "undefined") {
+    try {
+      const raw = localStorage.getItem(DARK_BRAND_COLOR_STORAGE_KEY);
+      if (raw === "true") return true;
+      if (raw === "false") return false;
+    } catch {}
+  }
+  return memoryDarkBrandColor;
+}
+
+export function persistDarkBrandColor(enabled: boolean) {
+  memoryDarkBrandColor = enabled;
+  if (typeof localStorage !== "undefined") {
+    try {
+      localStorage.setItem(DARK_BRAND_COLOR_STORAGE_KEY, String(enabled));
+      if (typeof document !== "undefined") {
+        document.documentElement.dataset.darkBrandColor = enabled ? "true" : "false";
+      }
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("sao:dark-brand-color-change", { detail: enabled }));
+      }
+    } catch {}
+  }
+}
 
 export type MatrixBootEffect =
   | "laser-scan"
@@ -78,11 +149,11 @@ export const DEFAULT_PING_LATENCY_THRESHOLDS: PingLatencyThresholds = {
 };
 
 export const DEFAULT_PING_LATENCY_COLORS: PingLatencyColors = {
-  excellent: "#10b981",
-  good: "#84cc16",
-  moderate: "#eab308",
-  elevated: "#f59e0b",
-  critical: "#ef4444",
+  excellent: "#82dd2d",
+  good: "#68bb1e",
+  moderate: "#4f8f1c",
+  elevated: "#386c14",
+  critical: "#234c0e",
 };
 
 export const DEFAULT_PING_LOSS_THRESHOLDS: PingLossThresholds = {
@@ -91,33 +162,51 @@ export const DEFAULT_PING_LOSS_THRESHOLDS: PingLossThresholds = {
 };
 
 export const DEFAULT_PING_LOSS_COLORS: PingLossColors = {
-  zero: "#10b981",
-  low: "#eab308",
-  medium: "#f97316",
-  high: "#ef4444",
+  zero: "#82dd2d",
+  loss: "#dce5da",
+  low: "#dce5da",
+  medium: "#dce5da",
+  high: "#dce5da",
 };
 
 export interface StatusBarPreset {
   id: string;
   name: string;
+  enablePingLossHatch?: boolean;
   colors: TrafficSpectrumColors;
   latencyColors: PingLatencyColors;
   lossColors: PingLossColors;
+  metricColors: Record<MetricColorKey, string>;
 }
 
 export type TrafficSpectrumPreset = StatusBarPreset;
 
 export const DEFAULT_TRAFFIC_SPECTRUM_COLORS: TrafficSpectrumColors = {
-  start: "#10b981",
-  mid: "#eab308",
-  high: "#f97316",
-  end: "#ef4444",
+  start: "#b4f475",
+  mid: "#82dd2d",
+  high: "#4f8f1c",
+  end: "#234c0e",
+};
+
+export const DEFAULT_CARD_METRIC_COLORS: Record<MetricColorKey, string> = {
+  cpu: "#82dd2d",
+  memory: "#82dd2d",
+  disk: "#82dd2d",
+  load: "#82dd2d",
+  swap: "#82dd2d",
+  speedIdle: "#82dd2d",
+  speedLow: "#68bb1e",
+  speedHigh: "#4f8f1c",
+  speedMax: "#234c0e",
+  trafficUp: "#82dd2d",
+  trafficDown: "#4f8f1c",
 };
 
 export const STATUS_BAR_PRESETS: readonly StatusBarPreset[] = [
   {
-    id: "classic",
-    name: "经典运维 (翡翠绿 · 琥珀黄 · 警示橙 · 熔岩红)",
+    id: "default",
+    name: "经典标准 (翡翠绿 · 琥珀黄 · 警示橙 · 熔岩红)",
+    enablePingLossHatch: false,
     colors: { start: "#10b981", mid: "#eab308", high: "#f97316", end: "#ef4444" },
     latencyColors: {
       excellent: "#10b981",
@@ -128,56 +217,241 @@ export const STATUS_BAR_PRESETS: readonly StatusBarPreset[] = [
     },
     lossColors: {
       zero: "#10b981",
-      low: "#eab308",
-      medium: "#f97316",
+      loss: "#ef4444",
+      low: "#ef4444",
+      medium: "#ef4444",
       high: "#ef4444",
+    },
+    metricColors: {
+      cpu: "#3b82f6",
+      memory: "#8b5cf6",
+      disk: "#f97316",
+      load: "#ec4899",
+      swap: "#6366f1",
+      speedIdle: "#10b981",
+      speedLow: "#f59e0b",
+      speedHigh: "#f97316",
+      speedMax: "#ef4444",
+      trafficUp: "#3b82f6",
+      trafficDown: "#10b981",
     },
   },
   {
-    id: "icefire",
-    name: "深邃冰火 (冰川蓝 · 暮光紫 · 烈焰橙 · 绝境红)",
-    colors: { start: "#06b6d4", mid: "#8b5cf6", high: "#f97316", end: "#ef4444" },
+    id: "eva",
+    name: "EVA (机体紫 · 装甲绿 · 警示橙 · 暴走红)",
+    enablePingLossHatch: true,
+    colors: { start: "#60289b", mid: "#8b5cf6", high: "#f58d39", end: "#e52c2c" },
     latencyColors: {
-      excellent: "#06b6d4",
-      good: "#3b82f6",
-      moderate: "#8b5cf6",
-      elevated: "#f97316",
-      critical: "#ef4444",
+      excellent: "#b8e84c",
+      good: "#52d053",
+      moderate: "#7c3aed",
+      elevated: "#f58d39",
+      critical: "#e52c2c",
     },
     lossColors: {
-      zero: "#06b6d4",
-      low: "#8b5cf6",
-      medium: "#f97316",
-      high: "#ef4444",
+      zero: "#7c3aed",
+      loss: "#f58d39",
+      low: "#f58d39",
+      medium: "#f58d39",
+      high: "#f58d39",
+    },
+    metricColors: {
+      cpu: "#7c3aed",
+      memory: "#7c3aed",
+      disk: "#b8e84c",
+      load: "#b8e84c",
+      swap: "#4d4d4d",
+      speedIdle: "#60289b",
+      speedLow: "#7c3aed",
+      speedHigh: "#f58d39",
+      speedMax: "#e52c2c",
+      trafficUp: "#60289b",
+      trafficDown: "#b8e84c",
     },
   },
   {
-    id: "marine",
-    name: "深海青翠 (薄荷青 · 蔚蓝海 · 暖杏黄 · 珊瑚红)",
-    colors: { start: "#14b8a6", mid: "#0284c7", high: "#f59e0b", end: "#ef4444" },
+    id: "divergence",
+    name: "命运石之门 (电离金 · 辉光橙 · 暮光琥珀 · 收敛深红)",
+    enablePingLossHatch: true,
+    colors: { start: "#facc15", mid: "#ff7700", high: "#ea580c", end: "#991b1b" },
     latencyColors: {
-      excellent: "#14b8a6",
-      good: "#06b6d4",
-      moderate: "#0284c7",
-      elevated: "#f59e0b",
-      critical: "#ef4444",
+      excellent: "#ff7700",
+      good: "#ea580c",
+      moderate: "#c2410c",
+      elevated: "#9a3412",
+      critical: "#dc2626",
     },
     lossColors: {
-      zero: "#14b8a6",
-      low: "#0284c7",
-      medium: "#f59e0b",
-      high: "#ef4444",
+      zero: "#ff7700",
+      loss: "#facc15",
+      low: "#facc15",
+      medium: "#facc15",
+      high: "#facc15",
+    },
+    metricColors: {
+      cpu: "#ff7700",
+      memory: "#ff7700",
+      disk: "#ff7700",
+      load: "#ff7700",
+      swap: "#ff7700",
+      speedIdle: "#ff7700",
+      speedLow: "#ea580c",
+      speedHigh: "#c2410c",
+      speedMax: "#dc2626",
+      trafficUp: "#ff7700",
+      trafficDown: "#facc15",
+    },
+  },
+  {
+    id: "aurora",
+    name: "云雾抹茶 (薄雾绿 · 浓醇抹茶 · 灰绿与警示斜纹)",
+    enablePingLossHatch: true,
+    colors: { start: "#b4f475", mid: "#82dd2d", high: "#4f8f1c", end: "#234c0e" },
+    latencyColors: {
+      excellent: "#82dd2d",
+      good: "#68bb1e",
+      moderate: "#4f8f1c",
+      elevated: "#386c14",
+      critical: "#234c0e",
+    },
+    lossColors: {
+      zero: "#82dd2d",
+      loss: "#dce5da",
+      low: "#dce5da",
+      medium: "#dce5da",
+      high: "#dce5da",
+    },
+    metricColors: {
+      cpu: "#82dd2d",
+      memory: "#82dd2d",
+      disk: "#82dd2d",
+      load: "#82dd2d",
+      swap: "#82dd2d",
+      speedIdle: "#82dd2d",
+      speedLow: "#68bb1e",
+      speedHigh: "#4f8f1c",
+      speedMax: "#234c0e",
+      trafficUp: "#82dd2d",
+      trafficDown: "#4f8f1c",
     },
   },
 ] as const;
 
 export const TRAFFIC_SPECTRUM_PRESETS: readonly StatusBarPreset[] = STATUS_BAR_PRESETS;
 
+export type { OverviewCardId };
+
+export type OverviewCardVisualMode = "adaptive" | "visual" | "text";
+
+export const OVERVIEW_CARD_VISUAL_MODES: readonly {
+  id: OverviewCardVisualMode;
+  label: string;
+  desc: string;
+}[] = [
+  { id: "adaptive", label: "智能排版", desc: "大屏展示完整内容，小屏自动精简防重叠" },
+  { id: "visual", label: "纯图模式", desc: "只看数值和右侧微图" },
+  { id: "text", label: "文字模式", desc: "只看数值和辅助文字说明" },
+] as const;
+
+export type OverviewMicroVisualMode = "dynamic" | "static";
+
+export const OVERVIEW_MICRO_VISUAL_MODES = ["dynamic", "static"] as const;
+
+export function normalizeOverviewMicroVisualMode(val: unknown): OverviewMicroVisualMode {
+  return val === "static" ? "static" : "dynamic";
+}
+
+export function normalizeOverviewStaticCards(val: unknown): OverviewCardId[] {
+  if (!Array.isArray(val)) return [];
+  const valid = new Set<OverviewCardId>(ALL_OVERVIEW_CARD_IDS);
+  return val.filter((item): item is OverviewCardId => typeof item === "string" && valid.has(item as OverviewCardId));
+}
+
+export function normalizeOverviewCardVisualMode(
+  raw: unknown,
+  fallback: OverviewCardVisualMode = "adaptive",
+): OverviewCardVisualMode {
+  return raw === "adaptive" || raw === "visual" || raw === "text" ? raw : fallback;
+}
+
+export const OVERVIEW_CARD_SLOT_COUNT = 6;
+
+export const DEFAULT_OVERVIEW_CARDS: readonly OverviewCardId[] = [
+  "asset",
+  "disk",
+  "cpu",
+  "connections",
+  "bandwidth",
+  "loss",
+] as const;
+
+export const ALL_OVERVIEW_CARD_IDS: readonly OverviewCardId[] = [
+  "nodes",
+  "asset",
+  "cpu",
+  "bandwidth",
+  "loss",
+  "uptime",
+  "connections",
+  "ram",
+  "swap",
+  "process",
+  "disk",
+  "cores",
+] as const;
+
+export function normalizeOverviewCards(raw: unknown): OverviewCardId[] {
+  const allIds = new Set<OverviewCardId>(ALL_OVERVIEW_CARD_IDS);
+  const result: OverviewCardId[] = [];
+
+  const candidates: unknown[] = Array.isArray(raw)
+    ? raw
+    : typeof raw === "object" && raw !== null && "overviewCards" in raw && Array.isArray((raw as { overviewCards: unknown }).overviewCards)
+      ? (raw as { overviewCards: unknown[] }).overviewCards
+      : [];
+
+  for (const item of candidates) {
+    if (
+      typeof item === "string" &&
+      allIds.has(item as OverviewCardId) &&
+      !result.includes(item as OverviewCardId)
+    ) {
+      result.push(item as OverviewCardId);
+      if (result.length === OVERVIEW_CARD_SLOT_COUNT) break;
+    }
+  }
+
+  if (result.length < OVERVIEW_CARD_SLOT_COUNT) {
+    for (const id of DEFAULT_OVERVIEW_CARDS) {
+      if (!result.includes(id)) {
+        result.push(id);
+        if (result.length === OVERVIEW_CARD_SLOT_COUNT) break;
+      }
+    }
+  }
+
+  if (result.length < OVERVIEW_CARD_SLOT_COUNT) {
+    for (const id of ALL_OVERVIEW_CARD_IDS) {
+      if (!result.includes(id)) {
+        result.push(id);
+        if (result.length === OVERVIEW_CARD_SLOT_COUNT) break;
+      }
+    }
+  }
+
+  return result.slice(0, OVERVIEW_CARD_SLOT_COUNT);
+}
+
 export interface ResolvedThemeSettings {
+  [key: string]: unknown;
+  carrierLossIncludedNodes: string[];
   defaultAppearance: Appearance;
   desktopNodeViewMode: NodeViewMode;
   mobileNodeViewMode: NodeViewMode;
+  serverCardTemplate: ServerCardTemplate;
   clusterOverviewMode: ClusterOverviewMode;
+  /** 是否允许点击集群状态卡片在趋势大盘与方格矩阵之间 3D 双面翻转（默认开启） */
+  enableClusterFlip: boolean;
   matrixColorTheme: MatrixColorTheme;
   matrixMockFill: boolean;
   matrixBootAnimation: boolean;
@@ -198,8 +472,19 @@ export interface ResolvedThemeSettings {
   pingLatencyColors: PingLatencyColors;
   pingLossThresholds: PingLossThresholds;
   pingLossColors: PingLossColors;
+  enablePingLossHatch: boolean;
   trafficSpectrumColors: TrafficSpectrumColors;
+  metricColors: Record<MetricColorKey, string>;
   showHomeOverview: boolean;
+  /** 首页顶部总览左侧小卡片列表（固定 6 个槽位） */
+  overviewCards: OverviewCardId[];
+  overviewCardVisualMode: OverviewCardVisualMode;
+  /** 首页易闲置指标卡（平均CPU/今日流量/活跃连接）微图呈现模式：动态真实数据(dynamic)、静态美化微图(static) */
+  overviewMicroVisualMode: OverviewMicroVisualMode;
+  /** 单卡片独立静态微图呈现列表：包含在此数组中的卡片强制呈现静态美化微图，未包含的默认保持动态 */
+  overviewStaticCards: OverviewCardId[];
+  overviewCardOrder: OverviewCardId[];
+  overviewCardDisabled: OverviewCardId[];
   /** 顶部总览里的「资产概览」卡（把每月花多少钱亮给所有访客，单独给个开关）。 */
   showAssetOverview: boolean;
   showGroupTabs: boolean;
@@ -212,6 +497,9 @@ export interface ResolvedThemeSettings {
   enableHomeSort: boolean;
   homeSortField: HomeSortField;
   homeSortDirection: HomeSortDirection;
+  enableSeasonalSnow: boolean;
+  siteBrandIcon: SiteBrandIconId;
+  enableDarkBrandColor: boolean;
   /** 离线节点排最前面；默认 false = 置底。 */
   offlineNodesFirst: boolean;
   /** 自定义管理员问候昵称（留空时自动读取后台用户名）。 */
@@ -221,11 +509,9 @@ export interface ResolvedThemeSettings {
   showPriceForGuests: boolean;
   showOverviewRatings: boolean;
   showBandwidthRating: boolean;
-  showAssetRating: boolean;
   bandwidthRatingLabels: string;
-  assetRatingLabels: string;
   compactShowTrafficTotal: boolean;
-  /** 卡片上的流量阈值区块（剩余量文字 + 18 段光柱）。 */
+  /** 卡片上的流量阈值区块（剩余量文字 + 18 段光柱）及详情页总流量。 */
   showTrafficQuota: boolean;
   compactShowBilling: boolean;
   compactShowUptime: boolean;
@@ -234,15 +520,18 @@ export interface ResolvedThemeSettings {
   costIgnoredNodes: string[];
   costPremiums: Record<string, CostPremiumEntry>;
   costRateApiUrl: string;
+  costCurrency: "CNY" | "USD" | "EUR";
 }
 
 export const DEFAULT_THEME_SETTINGS: ResolvedThemeSettings = {
   defaultAppearance: "system",
   desktopNodeViewMode: "large",
   mobileNodeViewMode: "compact",
-  clusterOverviewMode: "classic",
-  matrixColorTheme: "default",
-  matrixMockFill: false,
+  serverCardTemplate: "layered",
+  clusterOverviewMode: "nodes",
+  enableClusterFlip: true,
+  matrixColorTheme: "aurora",
+  matrixMockFill: true,
   matrixBootAnimation: true,
   matrixBootEffect: "laser-scan",
   matrixCustomPattern: null,
@@ -260,8 +549,16 @@ export const DEFAULT_THEME_SETTINGS: ResolvedThemeSettings = {
   pingLatencyColors: DEFAULT_PING_LATENCY_COLORS,
   pingLossThresholds: DEFAULT_PING_LOSS_THRESHOLDS,
   pingLossColors: DEFAULT_PING_LOSS_COLORS,
+  enablePingLossHatch: true,
   trafficSpectrumColors: DEFAULT_TRAFFIC_SPECTRUM_COLORS,
+  metricColors: DEFAULT_CARD_METRIC_COLORS,
   showHomeOverview: true,
+  overviewCards: [...DEFAULT_OVERVIEW_CARDS],
+  overviewCardVisualMode: "visual",
+  overviewMicroVisualMode: "dynamic",
+  overviewStaticCards: [],
+  overviewCardOrder: [...DEFAULT_OVERVIEW_CARDS],
+  overviewCardDisabled: [],
   showAssetOverview: true,
   showGroupTabs: true,
   showRegionBar: true,
@@ -272,6 +569,9 @@ export const DEFAULT_THEME_SETTINGS: ResolvedThemeSettings = {
   enableHomeSort: true,
   homeSortField: "default",
   homeSortDirection: HOME_SORT_NATURAL_DIRECTION.default,
+  enableSeasonalSnow: false,
+  siteBrandIcon: DEFAULT_SITE_BRAND_ICON,
+  enableDarkBrandColor: true,
   offlineNodesFirst: false,
   adminNickname: "",
   showCostSummary: true,
@@ -279,18 +579,18 @@ export const DEFAULT_THEME_SETTINGS: ResolvedThemeSettings = {
   showPriceForGuests: false,
   showOverviewRatings: true,
   showBandwidthRating: true,
-  showAssetRating: false,
   bandwidthRatingLabels: "",
-  assetRatingLabels: "",
   compactShowTrafficTotal: true,
   showTrafficQuota: true,
   compactShowBilling: true,
   compactShowUptime: true,
   showConnections: false,
+  carrierLossIncludedNodes: [],
   hiddenNodes: [],
   costIgnoredNodes: [],
   costPremiums: {},
   costRateApiUrl: DEFAULT_COST_RATE_API_URL,
+  costCurrency: "CNY",
 };
 
 /** 首页默认分组：只收非空字符串，长度掐在合理范围内（分组名来自后端）。 */
@@ -351,6 +651,17 @@ function normalizeMobileNodeViewMode(
   return mode === "list" ? fallback : mode;
 }
 
+export function isServerCardTemplate(value: unknown): value is ServerCardTemplate {
+  return value === "classic" || value === "layered";
+}
+
+export function normalizeServerCardTemplate(
+  value: unknown,
+  fallback: ServerCardTemplate = DEFAULT_THEME_SETTINGS.serverCardTemplate,
+): ServerCardTemplate {
+  return isServerCardTemplate(value) ? value : fallback;
+}
+
 export function isClusterOverviewMode(value: unknown): value is ClusterOverviewMode {
   return value === "classic" || value === "nodes";
 }
@@ -376,7 +687,7 @@ function normalizeMatrixColorTheme(
 }
 
 function normalizeMatrixMockFill(value: unknown): boolean {
-  return value === true;
+  return value !== false;
 }
 
 export function normalizeMatrixBootAnimation(value: unknown): boolean {
@@ -453,8 +764,48 @@ function normalizeHomeSortDefault(
 }
 
 
-function isValidHexColor(val: unknown): val is string {
+export function isValidHexColor(val: unknown): val is string {
   return typeof val === "string" && /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(val.trim());
+}
+
+export function normalizeCardMetricColors(val: unknown): Record<MetricColorKey, string> {
+  const defaults = DEFAULT_CARD_METRIC_COLORS;
+  if (!val || typeof val !== "object") return { ...defaults };
+  const raw = val as Record<string, unknown>;
+  const out = { ...defaults };
+  for (const k of Object.keys(defaults) as MetricColorKey[]) {
+    if (isValidHexColor(raw[k])) {
+      out[k] = (raw[k] as string).toLowerCase();
+    }
+  }
+  // 平滑升级：云雾抹茶卡片硬件指标统一使用经典抹茶绿 #82dd2d，保证指标视觉高度凝聚一致
+  if (
+    out.cpu === "#82dd2d" &&
+    (out.memory === "#68bb1e" ||
+      out.disk === "#4f8f1c" ||
+      out.load === "#b4f475" ||
+      out.load === "#58a021" ||
+      out.swap === "#386c14")
+  ) {
+    out.memory = "#82dd2d";
+    out.disk = "#82dd2d";
+    out.load = "#82dd2d";
+    out.swap = "#82dd2d";
+  }
+  // 平滑升级：命运石之门卡片硬件指标统一使用经典辉光暖橙 #ff7700，保证指标视觉高度凝聚一致
+  if (
+    out.cpu === "#ff7700" &&
+    (out.memory === "#ea580c" ||
+      out.disk === "#c2410c" ||
+      out.load === "#facc15" ||
+      out.swap === "#9a3412")
+  ) {
+    out.memory = "#ff7700";
+    out.disk = "#ff7700";
+    out.load = "#ff7700";
+    out.swap = "#ff7700";
+  }
+  return out;
 }
 
 export function normalizePingLatencyThresholds(val: unknown): PingLatencyThresholds {
@@ -480,11 +831,22 @@ export function normalizePingLatencyColors(val: unknown): PingLatencyColors {
   const defaults = DEFAULT_PING_LATENCY_COLORS;
   if (!val || typeof val !== "object") return defaults;
   const raw = val as Record<string, unknown>;
+  const rawExc = isValidHexColor(raw.excellent) ? raw.excellent.toLowerCase() : defaults.excellent;
+  const rawGood = isValidHexColor(raw.good) ? raw.good.toLowerCase() : defaults.good;
+  const rawMod = isValidHexColor(raw.moderate) ? raw.moderate.toLowerCase() : defaults.moderate;
+  const rawEle = isValidHexColor(raw.elevated) ? raw.elevated.toLowerCase() : defaults.elevated;
+
+  // 历史实验值平滑升级：修复中间突兀跳跃断层，恢复严格均匀递减的高级抹茶绿渐变
+  const isOldAurora =
+    (rawExc === "#b4f475" || rawExc === "#58a021") &&
+    rawGood === "#82dd2d" &&
+    rawMod === "#5cb022";
+
   return {
-    excellent: isValidHexColor(raw.excellent) ? raw.excellent.toLowerCase() : defaults.excellent,
-    good: isValidHexColor(raw.good) ? raw.good.toLowerCase() : defaults.good,
-    moderate: isValidHexColor(raw.moderate) ? raw.moderate.toLowerCase() : defaults.moderate,
-    elevated: isValidHexColor(raw.elevated) ? raw.elevated.toLowerCase() : defaults.elevated,
+    excellent: isOldAurora ? "#82dd2d" : rawExc,
+    good: isOldAurora ? "#68bb1e" : rawGood,
+    moderate: isOldAurora ? "#4f8f1c" : rawMod,
+    elevated: isOldAurora ? "#386c14" : rawEle,
     critical: isValidHexColor(raw.critical) ? raw.critical.toLowerCase() : defaults.critical,
   };
 }
@@ -502,15 +864,65 @@ export function normalizePingLossThresholds(val: unknown): PingLossThresholds {
   return { low, medium };
 }
 
-export function normalizePingLossColors(val: unknown): PingLossColors {
-  const defaults = DEFAULT_PING_LOSS_COLORS;
-  if (!val || typeof val !== "object") return defaults;
-  const raw = val as Record<string, unknown>;
+export function normalizePingLossColors(
+  raw: unknown,
+  fallbackThemeOrDefaults?: MatrixColorTheme | PingLossColors,
+): PingLossColors {
+  const fallbackTheme = typeof fallbackThemeOrDefaults === "string" ? fallbackThemeOrDefaults : undefined;
+  const isEva = fallbackTheme === "eva";
+  const isDivergence = fallbackTheme === "divergence";
+  const defaults: PingLossColors = isEva
+    ? {
+        zero: "#7c3aed",
+        loss: "#f58d39",
+        low: "#f58d39",
+        medium: "#f58d39",
+        high: "#f58d39",
+      }
+    : isDivergence
+      ? {
+          zero: "#ff7700",
+          loss: "#facc15",
+          low: "#facc15",
+          medium: "#facc15",
+          high: "#facc15",
+        }
+      : fallbackTheme === "default"
+        ? {
+            zero: "#10b981",
+            loss: "#ef4444",
+            low: "#ef4444",
+            medium: "#ef4444",
+            high: "#ef4444",
+          }
+        : (typeof fallbackThemeOrDefaults === "object" && fallbackThemeOrDefaults !== null
+            ? fallbackThemeOrDefaults
+            : DEFAULT_PING_LOSS_COLORS);
+
+  if (!raw || typeof raw !== "object") return defaults;
+  const candidate = raw as Record<string, unknown>;
+  const zero = isValidHexColor(candidate.zero) ? (candidate.zero as string).toLowerCase() : defaults.zero;
+  const low = isValidHexColor(candidate.low) ? (candidate.low as string).toLowerCase() : defaults.low;
+  const medium = isValidHexColor(candidate.medium) ? (candidate.medium as string).toLowerCase() : defaults.medium;
+  const high = isValidHexColor(candidate.high) ? (candidate.high as string).toLowerCase() : defaults.high;
+
+  let loss: string;
+  if (isValidHexColor(candidate.loss)) {
+    loss = (candidate.loss as string).toLowerCase();
+  } else if (isValidHexColor(candidate.low)) {
+    loss = (candidate.low as string).toLowerCase();
+  } else if (isValidHexColor(candidate.high)) {
+    loss = (candidate.high as string).toLowerCase();
+  } else {
+    loss = defaults.loss ?? defaults.high ?? "#ef4444";
+  }
+
   return {
-    zero: isValidHexColor(raw.zero) ? raw.zero.toLowerCase() : defaults.zero,
-    low: isValidHexColor(raw.low) ? raw.low.toLowerCase() : defaults.low,
-    medium: isValidHexColor(raw.medium) ? raw.medium.toLowerCase() : defaults.medium,
-    high: isValidHexColor(raw.high) ? raw.high.toLowerCase() : defaults.high,
+    zero,
+    loss,
+    low,
+    medium,
+    high,
   };
 }
 
@@ -526,13 +938,53 @@ export function normalizeTrafficSpectrumColors(val: unknown): TrafficSpectrumCol
   };
 }
 
+export function normalizeCostCurrency(
+  value: unknown,
+): "CNY" | "USD" | "EUR" {
+  if (value === "USD" || value === "EUR") return value;
+  return "CNY";
+}
+
 export function normalizeThemeSettings(
   settings: (ThemeSettings & Record<string, unknown>) | null | undefined,
 ): ResolvedThemeSettings {
+  const rawMultiIds = settings?.homepageMultiPingTaskIds;
+  const legacyIndependentIds = (settings as Record<string, unknown> | null | undefined)?.homepageIndependentDefaultTaskIds;
+  const fallbackIndependentIds = Array.isArray(legacyIndependentIds)
+    ? normalizeHomepageMultiPingTaskIds(legacyIndependentIds)
+    : [];
   const homepageMultiPingTaskIds =
     settings?.homepageMultiPingTaskIds == null
-      ? [...DEFAULT_HOMEPAGE_MULTI_PING_TASK_IDS]
-      : normalizeHomepageMultiPingTaskIds(settings.homepageMultiPingTaskIds);
+      ? fallbackIndependentIds.length > 0
+        ? fallbackIndependentIds
+        : [...DEFAULT_HOMEPAGE_MULTI_PING_TASK_IDS]
+      : rawMultiIds?.length === 0 && fallbackIndependentIds.length > 0
+        ? fallbackIndependentIds
+        : normalizeHomepageMultiPingTaskIds(rawMultiIds);
+  const matrixColorTheme = normalizeMatrixColorTheme(settings?.matrixColorTheme);
+  const rawLoss = settings?.pingLossColors as Record<string, unknown> | undefined;
+  const pingLossColors = normalizePingLossColors(settings?.pingLossColors, matrixColorTheme);
+  const isThemeHatch =
+    matrixColorTheme === "aurora" ||
+    matrixColorTheme === "divergence" ||
+    matrixColorTheme === "eva" ||
+    pingLossColors.loss === "#dce5da" ||
+    pingLossColors.loss === "#facc15" ||
+    pingLossColors.loss === "#f58d39" ||
+    rawLoss?.loss === "#dce5da" ||
+    rawLoss?.low === "#dce5da" ||
+    rawLoss?.high === "#dce5da" ||
+    rawLoss?.loss === "#facc15" ||
+    rawLoss?.low === "#facc15" ||
+    rawLoss?.high === "#facc15" ||
+    rawLoss?.loss === "#f58d39" ||
+    rawLoss?.low === "#f58d39" ||
+    rawLoss?.high === "#f58d39";
+  const enablePingLossHatch =
+    typeof settings?.enablePingLossHatch === "boolean"
+      ? settings.enablePingLossHatch
+      : Boolean(isThemeHatch);
+
   return {
     defaultAppearance: normalizeAppearance(settings?.defaultAppearance),
     desktopNodeViewMode: normalizeNodeViewMode(
@@ -543,8 +995,13 @@ export function normalizeThemeSettings(
       settings?.mobileNodeViewMode,
       DEFAULT_THEME_SETTINGS.mobileNodeViewMode,
     ),
+    serverCardTemplate: normalizeServerCardTemplate(
+      settings?.serverCardTemplate,
+      DEFAULT_THEME_SETTINGS.serverCardTemplate,
+    ),
     clusterOverviewMode: normalizeClusterOverviewMode(settings?.clusterOverviewMode),
-    matrixColorTheme: normalizeMatrixColorTheme(settings?.matrixColorTheme),
+    enableClusterFlip: enabledUnlessFalse(settings?.enableClusterFlip),
+    matrixColorTheme,
     matrixMockFill: normalizeMatrixMockFill(settings?.matrixMockFill),
     matrixBootAnimation: normalizeMatrixBootAnimation(settings?.matrixBootAnimation),
     matrixBootEffect: normalizeMatrixBootEffect(settings?.matrixBootEffect),
@@ -566,9 +1023,17 @@ export function normalizeThemeSettings(
     pingLatencyThresholds: normalizePingLatencyThresholds(settings?.pingLatencyThresholds),
     pingLatencyColors: normalizePingLatencyColors(settings?.pingLatencyColors),
     pingLossThresholds: normalizePingLossThresholds(settings?.pingLossThresholds),
-    pingLossColors: normalizePingLossColors(settings?.pingLossColors),
+    pingLossColors,
+    enablePingLossHatch,
     trafficSpectrumColors: normalizeTrafficSpectrumColors(settings?.trafficSpectrumColors),
+    metricColors: normalizeCardMetricColors(settings?.metricColors),
     showHomeOverview: enabledUnlessFalse(settings?.showHomeOverview),
+    overviewCards: normalizeOverviewCards(settings?.overviewCards ?? settings?.overviewCardOrder),
+    overviewCardVisualMode: normalizeOverviewCardVisualMode(settings?.overviewCardVisualMode),
+    overviewMicroVisualMode: normalizeOverviewMicroVisualMode(settings?.overviewMicroVisualMode),
+    overviewStaticCards: normalizeOverviewStaticCards(settings?.overviewStaticCards),
+    overviewCardOrder: normalizeOverviewCards(settings?.overviewCards ?? settings?.overviewCardOrder),
+    overviewCardDisabled: [],
     showAssetOverview: true,
     showGroupTabs: enabledUnlessFalse(settings?.showGroupTabs),
     showRegionBar: enabledUnlessFalse(settings?.showRegionBar),
@@ -578,6 +1043,11 @@ export function normalizeThemeSettings(
     homeDefaultGroup: normalizeHomeDefaultGroup(settings?.homeDefaultGroup),
     enableHomeSort: enabledUnlessFalse(settings?.enableHomeSort),
     ...normalizeHomeSortDefault(settings?.homeSortField, settings?.homeSortDirection),
+    enableSeasonalSnow: settings?.enableSeasonalSnow === true,
+    siteBrandIcon: isSiteBrandIconId(settings?.siteBrandIcon)
+      ? settings.siteBrandIcon
+      : DEFAULT_SITE_BRAND_ICON,
+    enableDarkBrandColor: enabledUnlessFalse(settings?.enableDarkBrandColor),
     offlineNodesFirst: settings?.offlineNodesFirst === true,
     adminNickname: normalizePlainText(settings?.adminNickname).trim().slice(0, 40),
     showCostSummary: enabledUnlessFalse(settings?.showCostSummary),
@@ -585,17 +1055,17 @@ export function normalizeThemeSettings(
     showPriceForGuests: settings?.showPriceForGuests === true,
     showOverviewRatings: enabledUnlessFalse(settings?.showOverviewRatings),
     showBandwidthRating: enabledUnlessFalse(settings?.showBandwidthRating),
-    showAssetRating: settings?.showAssetRating === true,
     bandwidthRatingLabels: normalizePlainText(settings?.bandwidthRatingLabels),
-    assetRatingLabels: normalizePlainText(settings?.assetRatingLabels),
     compactShowTrafficTotal: enabledUnlessFalse(settings?.compactShowTrafficTotal),
     showTrafficQuota: enabledUnlessFalse(settings?.showTrafficQuota),
     compactShowBilling: enabledUnlessFalse(settings?.compactShowBilling),
     compactShowUptime: enabledUnlessFalse(settings?.compactShowUptime),
     showConnections: settings?.showConnections === true,
+    carrierLossIncludedNodes: normalizeNodeIdentityList(settings?.carrierLossIncludedNodes),
     hiddenNodes: normalizeNodeIdentityList(settings?.hiddenNodes),
     costIgnoredNodes: normalizeCostIgnoredNodes(settings?.costIgnoredNodes),
     costPremiums: normalizeCostPremiums(settings?.costPremiums),
     costRateApiUrl: normalizeCostRateApiUrl(settings?.costRateApiUrl),
+    costCurrency: normalizeCostCurrency(settings?.costCurrency),
   };
 }

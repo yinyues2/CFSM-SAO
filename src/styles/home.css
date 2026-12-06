@@ -1,3 +1,11 @@
+:root {
+  --loss-hatched-swatch: #dce5da repeating-linear-gradient(135deg, rgba(100, 125, 95, 0.4) 0, rgba(100, 125, 95, 0.4) 1.5px, transparent 1.5px, transparent 3.5px);
+}
+
+:root[data-appearance="dark"] {
+  --loss-hatched-swatch: #1c251b repeating-linear-gradient(135deg, rgba(130, 221, 45, 0.28) 0, rgba(130, 221, 45, 0.28) 1.5px, transparent 1.5px, transparent 3.5px);
+}
+
 /* 首页品牌铭牌：只保留站点名，绝对定位到 AppShell 已经存在的顶部留白里。 */
 .home-brand {
   position: absolute;
@@ -79,21 +87,111 @@
   z-index: 40;
   width: 100%;
   border-bottom: 1px solid rgba(0, 0, 0, 0.06);
-  background: #f4f5f7;
+  background: rgba(244, 245, 247, 0.78);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   padding-top: env(safe-area-inset-top, 0px);
   transition: border-color 160ms ease, background 160ms ease;
 }
 
 :root[data-appearance="dark"] .mao-top-nav-bar {
-  background: #09090b;
+  background: rgba(9, 9, 11, 0.76);
   border-bottom-color: rgba(255, 255, 255, 0.08);
 }
 
 .mao-nav-title {
-  font-size: 15px;
-  font-weight: 750;
+  font-size: 17px;
+  font-weight: 800;
   color: var(--text-primary);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.mao-nav-brand-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  color: var(--text-primary);
+}
+
+.mao-nav-brand-icon svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+  stroke: currentColor;
+}
+
+/* 云雾抹茶 (aurora)：左上角站点图标与站点名称纯静态渐变色 (仅深色模式且未关闭彩色LOGO时生效，浅色保持默认纯净) */
+:root[data-appearance="dark"]:not([data-dark-brand-color="false"]) [data-palette="aurora"]:not([data-dark-brand-color="false"]) .mao-nav-brand-icon svg,
+:root[data-appearance="dark"]:not([data-dark-brand-color="false"])[data-palette="aurora"] .mao-nav-brand-icon svg {
+  stroke: url(#mao-nav-aurora-gradient-dark);
+}
+
+:root[data-appearance="dark"]:not([data-dark-brand-color="false"]) [data-palette="aurora"]:not([data-dark-brand-color="false"]) .mao-nav-brand-icon svg [fill]:not([fill="none"]),
+:root[data-appearance="dark"]:not([data-dark-brand-color="false"])[data-palette="aurora"] .mao-nav-brand-icon svg [fill]:not([fill="none"]) {
+  fill: url(#mao-nav-aurora-gradient-dark);
+}
+
+:root[data-appearance="dark"]:not([data-dark-brand-color="false"]) [data-palette="aurora"]:not([data-dark-brand-color="false"]) .mao-nav-brand-icon svg [stroke="none"],
+:root[data-appearance="dark"]:not([data-dark-brand-color="false"])[data-palette="aurora"] .mao-nav-brand-icon svg [stroke="none"] {
+  stroke: none !important;
+}
+
+:root[data-appearance="dark"]:not([data-dark-brand-color="false"]) [data-palette="aurora"]:not([data-dark-brand-color="false"]) .mao-nav-title,
+:root[data-appearance="dark"]:not([data-dark-brand-color="false"])[data-palette="aurora"] .mao-nav-title {
+  background-image: linear-gradient(
+    135deg,
+    #b4f475 0%,
+    #82dd2d 20%,
+    #4ade80 40%,
+    #4f8f1c 60%,
+    #a6ec62 80%,
+    #82dd2d 90%,
+    #b4f475 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  display: inline-block;
+}
+
+/* 命运石之门 (divergence)：左上角站点图标与站点名称纯静态渐变色 (仅深色模式且未关闭彩色LOGO时生效，浅色保持默认纯净) */
+:root[data-appearance="dark"]:not([data-dark-brand-color="false"]) [data-palette="divergence"]:not([data-dark-brand-color="false"]) .mao-nav-brand-icon svg,
+:root[data-appearance="dark"]:not([data-dark-brand-color="false"])[data-palette="divergence"] .mao-nav-brand-icon svg {
+  stroke: url(#mao-nav-divergence-gradient-dark);
+}
+
+:root[data-appearance="dark"]:not([data-dark-brand-color="false"]) [data-palette="divergence"]:not([data-dark-brand-color="false"]) .mao-nav-brand-icon svg [fill]:not([fill="none"]),
+:root[data-appearance="dark"]:not([data-dark-brand-color="false"])[data-palette="divergence"] .mao-nav-brand-icon svg [fill]:not([fill="none"]) {
+  fill: url(#mao-nav-divergence-gradient-dark);
+}
+
+:root[data-appearance="dark"]:not([data-dark-brand-color="false"]) [data-palette="divergence"]:not([data-dark-brand-color="false"]) .mao-nav-brand-icon svg [stroke="none"],
+:root[data-appearance="dark"]:not([data-dark-brand-color="false"])[data-palette="divergence"] .mao-nav-brand-icon svg [stroke="none"] {
+  stroke: none !important;
+}
+
+:root[data-appearance="dark"]:not([data-dark-brand-color="false"]) [data-palette="divergence"]:not([data-dark-brand-color="false"]) .mao-nav-title,
+:root[data-appearance="dark"]:not([data-dark-brand-color="false"])[data-palette="divergence"] .mao-nav-title {
+  background-image: linear-gradient(
+    135deg,
+    #facc15 0%,
+    #ff7700 20%,
+    #fb923c 40%,
+    #ea580c 60%,
+    #dc2626 80%,
+    #ff7700 90%,
+    #facc15 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  display: inline-block;
 }
 
 /* ==========================================================================
@@ -105,7 +203,7 @@
   gap: 18px;
   border: 1px solid rgba(0, 0, 0, 0.06);
   border-radius: 22px;
-  background: var(--surface-elev, #eaecf0);
+  background: rgba(234, 236, 240, 0.54);
   padding: clamp(14px, 2vw, 24px);
   margin-bottom: 40px;
   box-shadow: none;
@@ -114,7 +212,7 @@
 }
 
 :root[data-appearance="dark"] .mao-dashboard-hero {
-  background: #121214;
+  background: rgba(18, 18, 20, 0.56);
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: 0 8px 32px -8px rgba(0, 0, 0, 0.6);
 }
@@ -161,6 +259,56 @@
   background: rgba(255, 255, 255, 0.08);
   border-color: rgba(255, 255, 255, 0.1);
   color: var(--text-primary);
+}
+
+/* 云雾抹茶配色：首页总览「监控总览」与服务器集群「服务器集群」徽章适配抹茶绿 */
+.home-overview[data-palette="aurora"] .mao-hero-header .mao-badge,
+.mao-cluster-card[data-palette="aurora"] .mao-section-header .mao-badge {
+  background: rgba(130, 221, 45, 0.1);
+  border-color: rgba(130, 221, 45, 0.28);
+  color: #4e7d22;
+}
+
+.home-overview[data-palette="aurora"] .mao-hero-header .mao-badge svg,
+.mao-cluster-card[data-palette="aurora"] .mao-section-header .mao-badge svg {
+  color: #558728 !important;
+}
+
+:root[data-appearance="dark"] .home-overview[data-palette="aurora"] .mao-hero-header .mao-badge,
+:root[data-appearance="dark"] .mao-cluster-card[data-palette="aurora"] .mao-section-header .mao-badge {
+  background: rgba(130, 221, 45, 0.12);
+  border-color: rgba(130, 221, 45, 0.28);
+  color: #8be034;
+}
+
+:root[data-appearance="dark"] .home-overview[data-palette="aurora"] .mao-hero-header .mao-badge svg,
+:root[data-appearance="dark"] .mao-cluster-card[data-palette="aurora"] .mao-section-header .mao-badge svg {
+  color: #8be034 !important;
+}
+
+/* 命运石之门配色：首页总览「监控总览」与服务器集群「服务器集群」徽章适配辉光橙（与下方分组、地区标签的 rgba(255, 119, 0) 与 #c2410c 保持全局一致） */
+.home-overview[data-palette="divergence"] .mao-hero-header .mao-badge,
+.mao-cluster-card[data-palette="divergence"] .mao-section-header .mao-badge {
+  background: rgba(255, 119, 0, 0.08);
+  border-color: rgba(255, 119, 0, 0.28);
+  color: #c2410c;
+}
+
+.home-overview[data-palette="divergence"] .mao-hero-header .mao-badge svg,
+.mao-cluster-card[data-palette="divergence"] .mao-section-header .mao-badge svg {
+  color: #c2410c !important;
+}
+
+:root[data-appearance="dark"] .home-overview[data-palette="divergence"] .mao-hero-header .mao-badge,
+:root[data-appearance="dark"] .mao-cluster-card[data-palette="divergence"] .mao-section-header .mao-badge {
+  background: rgba(255, 119, 0, 0.12);
+  border-color: rgba(255, 119, 0, 0.28);
+  color: #ff9933;
+}
+
+:root[data-appearance="dark"] .home-overview[data-palette="divergence"] .mao-hero-header .mao-badge svg,
+:root[data-appearance="dark"] .mao-cluster-card[data-palette="divergence"] .mao-section-header .mao-badge svg {
+  color: #ff881a !important;
 }
 
 .mao-hero-greeting {
@@ -294,6 +442,63 @@
   animation: aurora-text-flow var(--aurora-speed, 8s) ease-in-out infinite;
 }
 
+/* 云雾抹茶 (aurora)：开屏扫光与常态昵称流光动效 (深色模式) */
+[data-palette="aurora"] .dia-sweep-layer {
+  --dia-gradient: linear-gradient(
+    110deg,
+    currentColor 0%,
+    currentColor 25%,
+    #b4f475 35%,
+    #82dd2d 42%,
+    #4ade80 50%,
+    #4f8f1c 58%,
+    #a6ec62 65%,
+    currentColor 75%,
+    currentColor 100%
+  );
+}
+
+[data-palette="aurora"] .aurora-text-layer {
+  --aurora-gradient: linear-gradient(
+    135deg,
+    #b4f475 0%,
+    #82dd2d 20%,
+    #4ade80 40%,
+    #4f8f1c 60%,
+    #a6ec62 80%,
+    #82dd2d 90%,
+    #b4f475 100%
+  );
+}
+
+/* 云雾抹茶 (aurora)：开屏扫光与常态昵称流光动效 (浅色模式，提升对比度与纯厚茶香层次) */
+:root:not([data-appearance="dark"]) [data-palette="aurora"] .dia-sweep-layer {
+  --dia-gradient: linear-gradient(
+    110deg,
+    currentColor 0%,
+    currentColor 25%,
+    #68bb1e 35%,
+    #4f8f1c 42%,
+    #2e7d32 50%,
+    #386c14 58%,
+    #58a021 65%,
+    currentColor 75%,
+    currentColor 100%
+  );
+}
+
+:root:not([data-appearance="dark"]) [data-palette="aurora"] .aurora-text-layer {
+  --aurora-gradient: linear-gradient(
+    135deg,
+    #4f8f1c 0%,
+    #68bb1e 20%,
+    #2e7d32 40%,
+    #386c14 60%,
+    #58a021 80%,
+    #4f8f1c 100%
+  );
+}
+
 .mao-hero-subtitle {
   margin: 0;
   font-size: 13px;
@@ -301,7 +506,7 @@
   color: var(--text-tertiary);
 }
 
-/* 指标卡片网格：填充满左侧垂直高度并与右侧卡片底部严格齐平 */
+/* 指标卡片网格：填充满左侧垂直高度并自适应各种卡片数量 */
 .mao-stat-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -311,15 +516,192 @@
   width: 100%;
 }
 
-.mao-stat-grid[data-cards="4"] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+/* iPad Pro / 平板宽屏 (1024px ~ 1366px) 优化：
+   在横屏平板下，避免因为右侧折线图高度被强行等比拉高成近正方形的“大胖块”，
+   保持紧凑精致的卡片纵横比 */
+@media (min-width: 1024px) and (max-width: 1366px) {
+  .mao-stat-grid {
+    grid-template-rows: repeat(2, minmax(88px, 110px));
+    align-content: end;
+  }
+
+  .mao-stat-card {
+    min-height: 88px;
+    padding: 11px 13px;
+  }
+
+  .mao-stat-body {
+    margin-top: 4px;
+    gap: 8px;
+  }
+
+  .mao-stat-value {
+    font-size: 15.5px;
+  }
+
+  .mao-stat-visual {
+    width: 38px;
+    height: 38px;
+  }
 }
 
 @media (max-width: 768px) {
   .mao-stat-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-rows: auto !important;
     gap: 8px;
+  }
+
+  .mao-stat-card {
+    padding: 11px 12px;
+    min-height: 88px;
+  }
+
+  .mao-stat-body {
+    gap: 6px;
+    margin-top: 3px;
+  }
+
+  .mao-stat-value {
+    font-size: 16px;
+    white-space: nowrap;
+  }
+
+  .mao-stat-visual {
+    width: 38px;
+    height: 38px;
+  }
+
+  .mao-stat-card[data-metric="uptime"] .mao-stat-visual,
+  .mao-stat-card[data-metric="nodes"] .mao-stat-visual,
+  .mao-stat-card[data-metric="traffic"] .mao-stat-visual,
+  .mao-stat-card[data-metric="bandwidth"] .mao-stat-visual {
+    width: 48px;
+    height: 32px;
+  }
+
+  .mao-stat-caption {
+    font-size: 10px;
+    letter-spacing: -0.2px;
+  }
+}
+
+/* ==========================================================================
+   指标小卡 3 种视觉模式规则 (智能切换 / 图形卡片 / 文字卡片)
+   ========================================================================== */
+
+/* 1. 默认及「智能切换」(adaptive): 桌面宽屏并存，移动端自动隐藏长小字保微图 */
+.mao-stat-grid:not([data-visual-mode="text"]) .mao-stat-visual {
+  display: flex;
+}
+
+@media (max-width: 768px) {
+  .mao-stat-grid:not([data-visual-mode="text"]) .mao-stat-footer {
+    display: none !important;
+  }
+
+  .mao-stat-grid:not([data-visual-mode="text"]) .mao-stat-body {
+    align-items: center !important;
+    margin-top: 6px !important;
+  }
+
+  .mao-stat-grid:not([data-visual-mode="text"]) .mao-stat-value {
+    font-size: 18px !important;
+  }
+}
+
+/* 2.「微图 HUD」(visual): 全端专注大数值与微视觉动效，隐藏辅助小字 */
+.mao-stat-grid[data-visual-mode="visual"] .mao-stat-footer {
+  display: none !important;
+}
+
+.mao-stat-grid[data-visual-mode="visual"] .mao-stat-body {
+  align-items: center !important;
+  margin-top: 6px !important;
+}
+
+.mao-stat-grid[data-visual-mode="visual"] .mao-stat-value {
+  font-size: 18px !important;
+}
+
+/* 3.「详实明细」(text): 全端隐藏右侧微图，展示完整辅助小字 */
+.mao-stat-grid[data-visual-mode="text"] .mao-stat-visual {
+  display: none !important;
+}
+
+.mao-stat-grid[data-visual-mode="text"] .mao-stat-footer {
+  display: flex !important;
+}
+
+@media (max-width: 640px) {
+  .mao-stat-grid[data-visual-mode="text"] .mao-stat-card[data-metric="loss"] .mao-stat-caption {
+    letter-spacing: -0.4px;
+    font-size: 9.5px;
+  }
+}
+
+/* 4. 设置页管理卡池插槽与卡片精准对齐贴合：消除槽位虚线框悬空或多余留白 */
+.theme-manage-stat-slot {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: stretch !important;
+  box-sizing: border-box !important;
+  height: 100% !important;
+}
+
+.theme-manage-stat-slot .mao-stat-card {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 70px;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.theme-manage-overview-grid {
+  grid-template-rows: auto !important;
+  align-content: stretch !important;
+  align-items: stretch !important;
+}
+
+@media (max-width: 640px) {
+  .theme-manage-stat-slot .mao-stat-card {
+    padding: 7px 8px !important;
+    min-height: 64px !important;
+  }
+
+  .theme-manage-stat-slot .mao-stat-body {
+    gap: 4px !important;
+    margin-top: 2px !important;
+  }
+
+  .theme-manage-stat-slot .mao-stat-value {
+    font-size: 15px !important;
+  }
+
+  .theme-manage-stat-slot .mao-stat-visual {
+    width: 32px !important;
+    height: 32px !important;
+  }
+
+  .theme-manage-stat-slot .mao-stat-card[data-metric="uptime"] .mao-stat-visual,
+  .theme-manage-stat-slot .mao-stat-card[data-metric="nodes"] .mao-stat-visual,
+  .theme-manage-stat-slot .mao-stat-card[data-metric="traffic"] .mao-stat-visual,
+  .theme-manage-stat-slot .mao-stat-card[data-metric="bandwidth"] .mao-stat-visual {
+    width: 44px !important;
+    height: 30px !important;
+  }
+
+  .theme-manage-stat-slot .mao-gauge-center-num {
+    font-size: 8px !important;
+  }
+
+  .theme-manage-stat-slot .mao-gauge-center-unit {
+    font-size: 5.5px !important;
+  }
+
+  .theme-manage-stat-slot .mao-asset-symbol {
+    font-size: 11px !important;
   }
 }
 
@@ -330,38 +712,39 @@
   }
 }
 
-.mao-stat-highlight {
-  color: var(--speed-high, #f97316);
-}
-
 .mao-stat-card {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   border-radius: 14px;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(8px) saturate(140%);
+  -webkit-backdrop-filter: blur(8px) saturate(140%);
   padding: 13px 15px;
   min-height: 96px;
   height: 100%;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.02);
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.04);
   transition: all 180ms ease;
 }
 
 :root[data-appearance="dark"] .mao-stat-card {
-  background: #1c1c1f;
+  background: rgba(24, 24, 28, 0.66);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: 0 2px 8px 0 rgba(0, 0, 0, 0.25);
 }
 
 .mao-stat-card:hover {
-  border-color: rgba(0, 0, 0, 0.12);
-  box-shadow: 0 4px 14px -3px rgba(0, 0, 0, 0.06);
+  background: rgba(255, 255, 255, 0.74);
+  border-color: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 6px 16px -3px rgba(0, 0, 0, 0.06);
   transform: translateY(-1px);
 }
 
 :root[data-appearance="dark"] .mao-stat-card:hover {
-  background: #27272a;
+  background: rgba(34, 34, 40, 0.8);
   border-color: rgba(255, 255, 255, 0.18);
   box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.45);
 }
@@ -384,6 +767,7 @@
   align-items: center;
   gap: 6px;
 }
+
 :root[data-appearance="dark"] .mao-stat-title-wrap {
   gap: 7px;
 }
@@ -403,38 +787,122 @@
   color: currentColor;
 }
 
-/* 7 种指标类型的色值绑定（标准化体系） */
-.mao-stat-icon-connections {
+/* 7 种指标类型的色值绑定（标准化体系，同时赋能卡片内微图表） */
+.mao-stat-icon-connections,
+.mao-stat-card[data-metric="connections"] {
   --current-metric-color: var(--metric-connections-color);
 }
-.mao-stat-icon-cpu {
+
+.mao-stat-icon-cpu,
+.mao-stat-card[data-metric="cpu"] {
   --current-metric-color: var(--metric-cpu-color);
 }
-.mao-stat-icon-ram {
+
+.mao-stat-icon-ram,
+.mao-stat-card[data-metric="ram"] {
   --current-metric-color: var(--metric-ram-color);
 }
-.mao-stat-icon-disk {
+
+.mao-stat-icon-disk,
+.mao-stat-card[data-metric="disk"] {
   --current-metric-color: var(--metric-disk-color);
 }
-.mao-stat-icon-traffic {
+
+.mao-stat-icon-traffic,
+.mao-stat-card[data-metric="traffic"] {
   --current-metric-color: var(--metric-traffic-color);
 }
-.mao-stat-icon-uptime {
+
+.mao-stat-icon-uptime,
+.mao-stat-card[data-metric="uptime"] {
   --current-metric-color: var(--metric-uptime-color);
 }
-.mao-stat-icon-asset {
+
+.mao-stat-icon-asset,
+.mao-stat-card[data-metric="asset"] {
   --current-metric-color: var(--metric-asset-color);
 }
 
-/* 浅色模式：保持无微底框状态 (纯矢量图标，颜色与深色模式保持 100% 同步对应) */
+.mao-stat-icon-nodes,
+.mao-stat-card[data-metric="nodes"] {
+  --current-metric-color: var(--metric-nodes-color, #10b981);
+}
+
+.mao-stat-icon-bandwidth,
+.mao-stat-card[data-metric="bandwidth"] {
+  --current-metric-color: var(--metric-bandwidth-color, #06b6d4);
+}
+
+.mao-stat-icon-swap,
+.mao-stat-card[data-metric="swap"] {
+  --current-metric-color: var(--metric-swap-color, #a855f7);
+}
+
+.mao-stat-icon-load,
+.mao-stat-card[data-metric="load"] {
+  --current-metric-color: var(--metric-load-color, #f97316);
+}
+
+.mao-stat-icon-process,
+.mao-stat-card[data-metric="process"] {
+  --current-metric-color: var(--metric-process-color, #0ea5e9);
+}
+
+.mao-stat-icon-cores,
+.mao-stat-card[data-metric="cores"] {
+  --current-metric-color: var(--metric-cores-color, #f59e0b);
+}
+
+.mao-stat-icon-ping,
+.mao-stat-card[data-metric="ping"] {
+  --current-metric-color: var(--metric-ping-color, #38bdf8);
+}
+
+.mao-stat-icon-loss,
+.mao-stat-card[data-metric="loss"] {
+  --current-metric-color: var(--metric-loss-color, var(--loss-color-good, #8b5cf6));
+}
+
+.mao-stat-card[data-metric="loss"][data-loss-tier="good"] {
+  --current-metric-color: var(--loss-color-good, #8b5cf6);
+}
+
+.mao-stat-card[data-metric="loss"][data-loss-tier="warning"] {
+  --current-metric-color: var(--loss-color-warning, #fbbf24);
+}
+
+.mao-stat-card[data-metric="loss"][data-loss-tier="error"] {
+  --current-metric-color: var(--loss-color-error, #ef4444);
+}
+
+/* 命运石之门下，强制锁死为纯暖橙，不随 tier 变色 */
+[data-palette="divergence"] .mao-stat-card[data-metric="loss"],
+.mao-stat-card[data-metric="loss"][data-palette="divergence"] {
+  --current-metric-color: #ff7700 !important;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="divergence"] .mao-stat-card[data-metric="loss"],
+:root:not([data-appearance="dark"]) .mao-stat-card[data-metric="loss"][data-palette="divergence"] {
+  --current-metric-color: #ea580c !important;
+}
+
+/* 浅色模式：柔和通透的科技感微底框与轻盈边框 */
 :root:not([data-appearance="dark"]) .mao-stat-icon-hud {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  width: auto;
-  height: auto;
-  min-width: 0;
-  border-radius: 0;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  border-radius: 6px;
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--current-metric-color, var(--text-primary)) 12%, rgba(255, 255, 255, 0.75));
+  border: 1px solid color-mix(in srgb, var(--current-metric-color, var(--text-primary)) 24%, transparent);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--current-metric-color, var(--text-primary)) 12%, transparent);
+}
+
+:root:not([data-appearance="dark"]) .mao-stat-card:hover .mao-stat-icon-hud {
+  background: color-mix(in srgb, var(--current-metric-color, var(--text-primary)) 18%, rgba(255, 255, 255, 0.9));
+  border-color: color-mix(in srgb, var(--current-metric-color, var(--text-primary)) 40%, transparent);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--current-metric-color, var(--text-primary)) 20%, transparent);
+  transform: translateY(-0.5px) scale(1.04);
 }
 
 /* 深色模式：启用 HUD 科技感微底框与发光阴影 */
@@ -449,27 +917,28 @@
   box-shadow: 0 0 7px -1px color-mix(in srgb, var(--current-metric-color, var(--text-primary)) 25%, transparent);
 }
 
-/* EVA 初号机深色模式：机甲霓虹高光光晕 */
+/* 主题专属深色模式：机能高光与环境光晕 */
 :root[data-appearance="dark"] [data-palette="eva"] .mao-stat-icon-hud {
   background: color-mix(in srgb, var(--current-metric-color, #7c3aed) 16%, rgba(12, 12, 16, 0.7));
   border: 1px solid color-mix(in srgb, var(--current-metric-color, #7c3aed) 36%, transparent);
   box-shadow: 0 0 9px color-mix(in srgb, var(--current-metric-color, #7c3aed) 32%, transparent),
-              inset 0 0 5px color-mix(in srgb, var(--current-metric-color, #7c3aed) 16%, transparent);
-}
-
-:root[data-appearance="dark"] [data-palette="cyberpunk"] .mao-stat-icon-hud {
-  background: color-mix(in srgb, var(--current-metric-color, #00f0ff) 18%, rgba(13, 13, 17, 0.75));
-  border: 1px solid color-mix(in srgb, var(--current-metric-color, #fcee0a) 40%, transparent);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--current-metric-color, #00f0ff) 36%, transparent),
-              inset 0 0 6px color-mix(in srgb, var(--current-metric-color, #fcee0a) 18%, transparent);
+    inset 0 0 5px color-mix(in srgb, var(--current-metric-color, #7c3aed) 16%, transparent);
 }
 
 :root[data-appearance="dark"] [data-palette="divergence"] .mao-stat-icon-hud {
   background: color-mix(in srgb, var(--current-metric-color, #ff7700) 18%, rgba(22, 19, 17, 0.75));
   border: 1px solid color-mix(in srgb, var(--current-metric-color, #ff7700) 38%, transparent);
   box-shadow: 0 0 10px color-mix(in srgb, var(--current-metric-color, #ff7700) 35%, transparent),
-              inset 0 0 5px color-mix(in srgb, var(--current-metric-color, #facc15) 18%, transparent);
+    inset 0 0 5px color-mix(in srgb, var(--current-metric-color, #facc15) 18%, transparent);
 }
+
+:root[data-appearance="dark"] [data-palette="aurora"] .mao-stat-icon-hud {
+  background: color-mix(in srgb, var(--current-metric-color, #82dd2d) 16%, rgba(13, 20, 14, 0.75));
+  border: 1px solid color-mix(in srgb, var(--current-metric-color, #82dd2d) 36%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--current-metric-color, #82dd2d) 32%, transparent),
+    inset 0 0 5px color-mix(in srgb, var(--current-metric-color, #82dd2d) 16%, transparent);
+}
+
 
 /* 深色模式下悬停微互动：HUD 微底框微妙提亮与微光扩散 */
 :root[data-appearance="dark"] .mao-stat-card:hover .mao-stat-icon-hud {
@@ -502,15 +971,763 @@
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
-  margin: 7px 0 3px;
+  margin: 0 0 3px;
 }
 
-.mao-stat-slash-total {
-  font-style: normal;
-  font-size: 13px;
+.mao-stat-body {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  margin-top: 6px;
+  flex: 1;
+}
+
+.mao-stat-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.mao-stat-visual {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 1px;
+  color: var(--current-metric-color, var(--text-primary));
+  opacity: 0.95;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease;
+  overflow: visible;
+}
+
+.mao-stat-card:hover .mao-stat-visual {
+  opacity: 1;
+  transform: scale(1.05);
+}
+
+/* 纯净视网膜级超采样矢量微图：彻底移除任何背景光晕、阴影滤镜与雾化效果，保持 100% 刀锋般纯粹锐利 */
+
+.mao-micro-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mao-gauge-center-badge {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  color: currentColor;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: geometricPrecision;
+  filter: none !important;
+  line-height: 1;
+  z-index: 2;
+}
+
+.mao-gauge-center-num {
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary, currentColor);
+}
+
+.mao-gauge-center-unit {
+  font-size: 8.5px;
   font-weight: 700;
-  color: var(--text-tertiary);
-  margin-left: 2px;
+  margin-left: 0.5px;
+  opacity: 0.8;
+  color: var(--text-secondary, currentColor);
+}
+
+.mao-asset-symbol {
+  font-size: 15px;
+  font-weight: 850;
+  font-family: inherit;
+  color: var(--text-primary, currentColor);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 所有矢量线条与图形静止时保持 100% 原生清晰抗锯齿 */
+.mao-conn-fill-tcp,
+.mao-conn-fill-udp,
+.mao-proc-task-bar,
+.mao-proc-window,
+.mao-gauge-fill,
+.mao-bar-fill,
+.mao-spark-line-rx,
+.mao-spark-line-tx,
+.mao-spark-dot,
+.mao-asset-fill,
+.mao-ecg-trace,
+.mao-ecg-bg-track,
+.mao-disk-bay,
+.mao-gauge-track,
+.mao-bar-track,
+.mao-conn-track-outer,
+.mao-conn-track-inner,
+.mao-asset-track,
+.mao-spark-grid,
+.mao-spark-axis,
+.mao-traffic-bar-total,
+.mao-traffic-bar-in,
+.mao-traffic-bar-dot {
+  filter: none !important;
+  position: relative;
+  z-index: 1;
+}
+
+.mao-traffic-bar-total,
+.mao-traffic-bar-in {
+  transition: height 260ms ease, y 260ms ease;
+}
+
+.mao-traffic-bar-dot {
+  transition: cy 260ms ease, opacity 260ms ease;
+}
+
+.mao-micro-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: none !important;
+}
+
+/* 1. 码表仪表盘 (RAM / Swap) */
+.mao-gauge-track {
+  opacity: 0.12;
+}
+
+:root[data-appearance="dark"] .mao-gauge-track {
+  opacity: 0.18;
+}
+
+.mao-gauge-fill {
+  transition: stroke-dashoffset 400ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mao-gauge-pct {
+  font-size: 7px;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+/* 2. 声谱柱 (CPU) */
+.mao-bar-track {
+  opacity: 0.12;
+}
+
+:root[data-appearance="dark"] .mao-bar-track {
+  opacity: 0.18;
+}
+
+.mao-bar-fill {
+  opacity: 0.92;
+  transition: height 260ms ease, y 260ms ease;
+}
+
+/* 3. 双通道协议环 (Connections) */
+.mao-conn-track-outer,
+.mao-conn-track-inner {
+  opacity: 0.12;
+}
+
+:root[data-appearance="dark"] .mao-conn-track-outer,
+:root[data-appearance="dark"] .mao-conn-track-inner {
+  opacity: 0.18;
+}
+
+.mao-conn-fill-tcp,
+.mao-conn-fill-udp {
+  color: var(--status-success, #10b981);
+  stroke: var(--status-success, #10b981);
+  opacity: 1;
+}
+
+.mao-conn-hub {
+  fill: var(--status-success, #10b981);
+  opacity: 0.9;
+}
+
+/* 经典标准方案：双轨出入流采用清爽协调的青蓝科技流光，杜绝突兀紫红 */
+:root,
+[data-palette="default"] {
+  --traffic-spark-tx: #38bdf8;
+}
+
+:root[data-appearance="dark"],
+:root[data-appearance="dark"] [data-palette="default"] {
+  --traffic-spark-tx: #38bdf8;
+}
+
+[data-palette="default"] .mao-spark-line-tx {
+  color: #38bdf8;
+  stroke: #38bdf8;
+}
+
+[data-palette="default"] .mao-spark-area-tx {
+  color: #38bdf8;
+  stroke: none;
+}
+
+/* EVA 初号机方案：机能暴走紫绿双流 */
+[data-palette="eva"] {
+  --traffic-spark-tx: #c084fc;
+}
+
+:root[data-appearance="dark"] [data-palette="eva"] {
+  --traffic-spark-tx: #c084fc;
+}
+
+[data-palette="eva"] .mao-spark-line-tx {
+  color: #c084fc;
+  stroke: #c084fc;
+}
+
+[data-palette="eva"] .mao-spark-area-tx {
+  color: #c084fc;
+  stroke: none;
+}
+
+/* 命运石之门专属：活跃连接采用放电暖橙同色系双环，彻底避免颜色割裂 */
+[data-palette="divergence"] .mao-conn-fill-tcp,
+[data-palette="divergence"] .mao-conn-fill-udp,
+.mao-stat-card[data-metric="connections"][data-palette="divergence"] .mao-conn-fill-tcp,
+.mao-stat-card[data-metric="connections"][data-palette="divergence"] .mao-conn-fill-udp {
+  color: #ff7700 !important;
+  stroke: #ff7700 !important;
+  opacity: 1 !important;
+}
+
+[data-palette="divergence"] .mao-conn-hub,
+.mao-stat-card[data-metric="connections"][data-palette="divergence"] .mao-conn-hub {
+  fill: #ff7700 !important;
+  opacity: 0.9 !important;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="divergence"] .mao-conn-fill-tcp,
+:root:not([data-appearance="dark"]) [data-palette="divergence"] .mao-conn-fill-udp,
+:root:not([data-appearance="dark"]) .mao-stat-card[data-metric="connections"][data-palette="divergence"] .mao-conn-fill-tcp,
+:root:not([data-appearance="dark"]) .mao-stat-card[data-metric="connections"][data-palette="divergence"] .mao-conn-fill-udp {
+  color: #ea580c !important;
+  stroke: #ea580c !important;
+  opacity: 1 !important;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="divergence"] .mao-conn-hub,
+:root:not([data-appearance="dark"]) .mao-stat-card[data-metric="connections"][data-palette="divergence"] .mao-conn-hub {
+  fill: #ea580c !important;
+  opacity: 0.9 !important;
+}
+
+/* EVA 初号机专属：活跃连接采用初号机青柠机能绿（#a3e635），内圈外圈颜色完全相同 */
+[data-palette="eva"] .mao-conn-fill-tcp,
+[data-palette="eva"] .mao-conn-fill-udp,
+.mao-stat-card[data-metric="connections"][data-palette="eva"] .mao-conn-fill-tcp,
+.mao-stat-card[data-metric="connections"][data-palette="eva"] .mao-conn-fill-udp {
+  color: #a3e635 !important;
+  stroke: #a3e635 !important;
+  opacity: 1 !important;
+}
+
+[data-palette="eva"] .mao-conn-hub,
+.mao-stat-card[data-metric="connections"][data-palette="eva"] .mao-conn-hub {
+  fill: #a3e635 !important;
+  opacity: 0.9 !important;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="eva"] .mao-conn-fill-tcp,
+:root:not([data-appearance="dark"]) [data-palette="eva"] .mao-conn-fill-udp,
+:root:not([data-appearance="dark"]) .mao-stat-card[data-metric="connections"][data-palette="eva"] .mao-conn-fill-tcp,
+:root:not([data-appearance="dark"]) .mao-stat-card[data-metric="connections"][data-palette="eva"] .mao-conn-fill-udp {
+  color: #10b981 !important;
+  stroke: #10b981 !important;
+  opacity: 1 !important;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="eva"] .mao-conn-hub,
+:root:not([data-appearance="dark"]) .mao-stat-card[data-metric="connections"][data-palette="eva"] .mao-conn-hub {
+  fill: #10b981 !important;
+  opacity: 0.9 !important;
+}
+
+/* 4. 存储立式刀片阵列 (Disk Blade Bays: 上3下3) */
+.mao-disk-bay.is-filled .mao-disk-chassis {
+  fill: currentColor;
+  stroke: none;
+  opacity: 0.95;
+}
+
+/* 空闲未占用盘位：注入与 CPU 柱状图同源的暗轨背景虚影，辅以柔和微描边，彻底告别空心单薄感 */
+.mao-disk-bay.is-empty .mao-disk-chassis {
+  fill: currentColor;
+  opacity: 0.14;
+  stroke: currentColor;
+  stroke-width: 1.8px;
+  stroke-opacity: 0.28;
+}
+
+:root[data-appearance="dark"] .mao-disk-bay.is-empty .mao-disk-chassis {
+  opacity: 0.18;
+  stroke-opacity: 0.32;
+}
+
+.mao-disk-bay.is-latest {
+  animation: mao-disk-pulse 2.2s ease-in-out infinite;
+}
+
+/* 刀片机身内底部的 LED 状态灯 */
+.mao-disk-bay.is-filled .mao-disk-led {
+  fill: #ffffff;
+  opacity: 0.92;
+}
+
+:root[data-appearance="dark"] .mao-disk-bay.is-filled .mao-disk-led {
+  fill: #18191e;
+  opacity: 0.95;
+}
+
+.mao-disk-bay.is-empty .mao-disk-led {
+  fill: currentColor;
+  opacity: 0.32;
+}
+
+@keyframes mao-disk-pulse {
+
+  0%,
+  100% {
+    opacity: 0.95;
+  }
+
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* 5. 最近重启与节点在线 - 心电与集群遥测微图 (Uptime ECG & Nodes Keepalive) */
+.mao-stat-card[data-metric="uptime"] .mao-stat-visual,
+.mao-stat-card[data-metric="nodes"] .mao-stat-visual {
+  width: 58px;
+  height: 38px;
+  overflow: hidden;
+}
+
+.mao-micro-uptime-ecg {
+  overflow: hidden;
+}
+
+.mao-ecg-grid {
+  stroke: currentColor;
+  stroke-width: 0.8;
+  opacity: 0.14;
+}
+
+:root[data-appearance="dark"] .mao-ecg-grid {
+  opacity: 0.16;
+}
+
+.mao-ecg-grid-axis {
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.22;
+}
+
+.mao-ecg-bg-track {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  opacity: 0.18;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 拟真荧光深缓微呼吸：波形常态完整存在，以 5.5s 极缓节奏轻柔呼吸，不晃眼、不机械重复 */
+.mao-ecg-glow {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.22;
+  filter: blur(1.5px);
+  animation: sao-ecg-ambient-glow 5.5s ease-in-out infinite;
+  transition: opacity 0.3s ease, filter 0.3s ease;
+}
+
+.mao-ecg-trace {
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke: currentColor;
+  opacity: 0.85;
+  animation: sao-ecg-ambient-line 5.5s ease-in-out infinite;
+  transition: opacity 0.3s ease, stroke-width 0.3s ease;
+}
+
+@keyframes sao-ecg-ambient-glow {
+  0%, 100% {
+    opacity: 0.16;
+    filter: blur(1px);
+  }
+  50% {
+    opacity: 0.42;
+    filter: blur(2.2px);
+  }
+}
+
+@keyframes sao-ecg-ambient-line {
+  0%, 100% {
+    opacity: 0.8;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* 鼠标悬浮到卡片时：脉冲被主动激活，辉光增亮，灵动响应 */
+.mao-stat-card:hover .mao-ecg-glow {
+  opacity: 0.6;
+  filter: blur(2.5px);
+}
+
+.mao-stat-card:hover .mao-ecg-trace {
+  opacity: 1;
+  stroke-width: 2.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mao-ecg-glow,
+  .mao-ecg-trace {
+    animation: none !important;
+  }
+}
+
+/* 6. HUD 微型双轨折线面积图 (Traffic / Bandwidth) */
+.mao-stat-card[data-metric="traffic"] .mao-stat-visual,
+.mao-stat-card[data-metric="bandwidth"] .mao-stat-visual {
+  width: 52px;
+  height: 38px;
+}
+
+.mao-spark-area-rx,
+.mao-spark-area-tx {
+  stroke: none !important;
+}
+
+.mao-spark-grid {
+  opacity: 0.15;
+}
+
+.mao-spark-axis {
+  opacity: 0.25;
+}
+
+.mao-spark-pulse {
+  opacity: 0.35;
+  animation: mao-radar-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* 实时带宽微图：CSS GPU 级流体涌动与平滑潮起潮落 (零抖动、真实丝滑游动) */
+.mao-bandwidth-dot-wrap {
+  transition: transform 1.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+  will-change: transform;
+}
+
+/* 6. 节点在线 - 集群遥测微图已统一至上方 58x38 规范 (ECG) */
+
+[data-palette="eva"] .mao-stat-card[data-metric="connections"],
+[data-palette="eva"] .mao-stat-icon-connections,
+.mao-stat-card[data-metric="connections"][data-palette="eva"] {
+  --current-metric-color: #a3e635 !important;
+}
+
+[data-palette="eva"] .mao-stat-card[data-metric="nodes"],
+[data-palette="eva"] .mao-stat-icon-nodes,
+.mao-stat-card[data-metric="nodes"][data-palette="eva"] {
+  --current-metric-color: #84cc16 !important;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="eva"] .mao-stat-card[data-metric="connections"],
+:root:not([data-appearance="dark"]) [data-palette="eva"] .mao-stat-icon-connections,
+:root:not([data-appearance="dark"]) .mao-stat-card[data-metric="connections"][data-palette="eva"] {
+  --current-metric-color: #10b981 !important;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="eva"] .mao-stat-card[data-metric="nodes"],
+:root:not([data-appearance="dark"]) [data-palette="eva"] .mao-stat-icon-nodes,
+:root:not([data-appearance="dark"]) .mao-stat-card[data-metric="nodes"][data-palette="eva"] {
+  --current-metric-color: #65a30d !important;
+}
+
+/* 命运石之门专属：彻底消除活跃连接/节点在线的绿色，以及流量/带宽的蓝色，全端统一为辉光管暖橙与电离金 */
+[data-palette="divergence"] .mao-stat-card[data-metric="connections"],
+[data-palette="divergence"] .mao-stat-icon-connections,
+.mao-stat-card[data-metric="connections"][data-palette="divergence"],
+[data-palette="divergence"] [data-metric="connections"] .mao-stat-visual,
+.mao-stat-card[data-metric="connections"][data-palette="divergence"] .mao-stat-visual,
+[data-palette="divergence"] .mao-stat-card[data-metric="nodes"],
+[data-palette="divergence"] .mao-stat-icon-nodes,
+.mao-stat-card[data-metric="nodes"][data-palette="divergence"],
+[data-palette="divergence"] [data-metric="nodes"] .mao-stat-visual,
+.mao-stat-card[data-metric="nodes"][data-palette="divergence"] .mao-stat-visual {
+  --current-metric-color: #ff7700 !important;
+}
+
+[data-palette="divergence"] .mao-stat-card[data-metric="traffic"],
+[data-palette="divergence"] .mao-stat-icon-traffic,
+.mao-stat-card[data-metric="traffic"][data-palette="divergence"],
+[data-palette="divergence"] .mao-stat-card[data-metric="bandwidth"],
+[data-palette="divergence"] .mao-stat-icon-bandwidth,
+.mao-stat-card[data-metric="bandwidth"][data-palette="divergence"],
+[data-palette="divergence"] .mao-stat-card[data-metric="asset"],
+[data-palette="divergence"] .mao-stat-icon-asset,
+.mao-stat-card[data-metric="asset"][data-palette="divergence"],
+[data-palette="divergence"] [data-metric="asset"] .mao-stat-visual,
+.mao-stat-card[data-metric="asset"][data-palette="divergence"] .mao-stat-visual {
+  --current-metric-color: #ff7700 !important;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="divergence"] .mao-stat-card[data-metric="connections"],
+:root:not([data-appearance="dark"]) [data-palette="divergence"] .mao-stat-icon-connections,
+:root:not([data-appearance="dark"]) .mao-stat-card[data-metric="connections"][data-palette="divergence"],
+:root:not([data-appearance="dark"]) [data-palette="divergence"] [data-metric="connections"] .mao-stat-visual,
+:root:not([data-appearance="dark"]) .mao-stat-card[data-metric="connections"][data-palette="divergence"] .mao-stat-visual,
+:root:not([data-appearance="dark"]) [data-palette="divergence"] .mao-stat-card[data-metric="nodes"],
+:root:not([data-appearance="dark"]) [data-palette="divergence"] .mao-stat-icon-nodes,
+:root:not([data-appearance="dark"]) .mao-stat-card[data-metric="nodes"][data-palette="divergence"],
+:root:not([data-appearance="dark"]) [data-palette="divergence"] [data-metric="nodes"] .mao-stat-visual,
+:root:not([data-appearance="dark"]) .mao-stat-card[data-metric="nodes"][data-palette="divergence"] .mao-stat-visual,
+:root:not([data-appearance="dark"]) [data-palette="divergence"] .mao-stat-card[data-metric="traffic"],
+:root:not([data-appearance="dark"]) [data-palette="divergence"] .mao-stat-icon-traffic,
+:root:not([data-appearance="dark"]) .mao-stat-card[data-metric="traffic"][data-palette="divergence"],
+:root:not([data-appearance="dark"]) [data-palette="divergence"] .mao-stat-card[data-metric="bandwidth"],
+:root:not([data-appearance="dark"]) [data-palette="divergence"] .mao-stat-icon-bandwidth,
+:root:not([data-appearance="dark"]) .mao-stat-card[data-metric="bandwidth"][data-palette="divergence"],
+:root:not([data-appearance="dark"]) [data-palette="divergence"] .mao-stat-card[data-metric="asset"],
+:root:not([data-appearance="dark"]) [data-palette="divergence"] .mao-stat-icon-asset,
+:root:not([data-appearance="dark"]) .mao-stat-card[data-metric="asset"][data-palette="divergence"],
+:root:not([data-appearance="dark"]) [data-palette="divergence"] [data-metric="asset"] .mao-stat-visual,
+:root:not([data-appearance="dark"]) .mao-stat-card[data-metric="asset"][data-palette="divergence"] .mao-stat-visual {
+  --current-metric-color: #ea580c !important;
+}
+
+/* 命运石之门专属：今日流量与实时带宽折线微图使用暖光橙与电离金双轨，彻底消除蓝色/紫色 */
+[data-palette="divergence"] {
+  --traffic-spark-tx: #facc15;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="divergence"] {
+  --traffic-spark-tx: #d97706;
+}
+
+[data-palette="divergence"] .mao-spark-line-tx {
+  color: #facc15;
+  stroke: #facc15;
+}
+
+[data-palette="divergence"] .mao-spark-area-tx {
+  color: #facc15;
+  stroke: none;
+}
+
+[data-palette="divergence"] .mao-spark-line-rx {
+  color: #ff7700;
+  stroke: #ff7700;
+}
+
+[data-palette="divergence"] .mao-spark-area-rx {
+  color: #ff7700;
+  stroke: none;
+}
+
+[data-palette="divergence"] .mao-spark-dot,
+[data-palette="divergence"] .mao-spark-pulse {
+  fill: #facc15;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="divergence"] .mao-spark-line-tx {
+  color: #d97706;
+  stroke: #d97706;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="divergence"] .mao-spark-area-tx {
+  color: #d97706;
+  stroke: none;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="divergence"] .mao-spark-line-rx {
+  color: #ea580c;
+  stroke: #ea580c;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="divergence"] .mao-spark-area-rx {
+  color: #ea580c;
+  stroke: none;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="divergence"] .mao-spark-dot,
+:root:not([data-appearance="dark"]) [data-palette="divergence"] .mao-spark-pulse {
+  fill: #d97706;
+}
+
+/* 7. 资产额度环 (Asset) */
+.mao-asset-track {
+  opacity: 0.14;
+}
+
+.mao-asset-fill {
+  color: var(--current-metric-color, var(--status-warning, #f59e0b));
+}
+
+/* 命运石之门专属：资产总值圆弧统一为辉光放电暖橙与电离暖金，彻底消除黄色割裂 */
+[data-palette="divergence"] .mao-asset-fill,
+.mao-stat-card[data-metric="asset"][data-palette="divergence"] .mao-asset-fill {
+  color: #ff7700 !important;
+  stroke: #ff7700 !important;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="divergence"] .mao-asset-fill,
+:root:not([data-appearance="dark"]) .mao-stat-card[data-metric="asset"][data-palette="divergence"] .mao-asset-fill {
+  color: #ea580c !important;
+  stroke: #ea580c !important;
+}
+
+/* 9. 活跃进程 - 终端级联任务堆栈 (Process Task Cascade) */
+.mao-stat-card[data-metric="process"] .mao-stat-visual {
+  width: 52px;
+  height: 36px;
+}
+
+.mao-proc-stack-1 {
+  opacity: 0.14;
+}
+
+:root:not([data-appearance="dark"]) .mao-proc-stack-1 {
+  opacity: 0.12;
+}
+
+.mao-proc-stack-2 {
+  opacity: 0.32;
+}
+
+:root:not([data-appearance="dark"]) .mao-proc-stack-2 {
+  opacity: 0.25;
+}
+
+.mao-proc-window {
+  opacity: 0.88;
+}
+
+.mao-proc-titlebar {
+  opacity: 0.28;
+}
+
+.mao-proc-prompt-arrow,
+.mao-proc-prompt-dash {
+  opacity: 0.95;
+}
+
+.mao-proc-task-bar {
+  opacity: 0.85;
+}
+
+.mao-stat-card:hover .mao-proc-prompt-dash {
+  animation: sao-cursor-blink 1s steps(2, start) infinite;
+}
+
+@keyframes sao-cursor-blink {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
+}
+
+/* 10. 三网丢包 - Cellular Trigram Bar (三网专属脉冲立柱微图) */
+.mao-micro-trigram {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.mao-trigram-track {
+  opacity: 0.12;
+  transition: opacity 180ms ease;
+}
+
+:root[data-appearance="dark"] .mao-trigram-track {
+  opacity: 0.16;
+}
+
+.mao-trigram-fill {
+  fill: currentColor;
+  opacity: 0.88;
+  transition: height 320ms cubic-bezier(0.16, 1, 0.3, 1), y 320ms cubic-bezier(0.16, 1, 0.3, 1), fill 200ms ease;
+}
+
+/* 细分立柱多档独立着色 */
+.mao-trigram-pillar[data-tier="good"] .mao-trigram-fill {
+  fill: var(--loss-color-good, #8b5cf6);
+}
+
+.mao-trigram-pillar[data-tier="warning"] .mao-trigram-fill {
+  fill: var(--loss-color-warning, #fbbf24);
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--loss-color-warning) 50%, transparent));
+}
+
+.mao-trigram-pillar[data-tier="error"] .mao-trigram-fill {
+  fill: var(--loss-color-error, #ef4444);
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--loss-color-error) 50%, transparent));
+}
+
+.mao-trigram-label {
+  opacity: 0.65;
+  letter-spacing: 0.5px;
+  transition: opacity 180ms ease, fill 180ms ease;
+}
+
+.mao-trigram-pillar[data-tier="good"] .mao-trigram-label {
+  fill: var(--loss-color-good, #8b5cf6);
+  opacity: 0.75;
+}
+
+.mao-trigram-pillar[data-tier="warning"] .mao-trigram-label {
+  fill: var(--loss-color-warning, #fbbf24);
+  opacity: 0.95;
+  font-weight: 800;
+}
+
+.mao-trigram-pillar[data-tier="error"] .mao-trigram-label {
+  fill: var(--loss-color-error, #ef4444);
+  opacity: 1;
+  font-weight: 800;
+}
+
+/* 命运石之门下，柱体与字模强制跟随全站统一的暖橙，没有孤立杂色 */
+[data-palette="divergence"] .mao-trigram-pillar .mao-trigram-fill,
+[data-palette="divergence"] .mao-trigram-pillar .mao-trigram-label {
+  fill: currentColor !important;
+  filter: none !important;
+}
+
+.mao-stat-card:hover .mao-trigram-fill {
+  opacity: 1;
+}
+
+.mao-stat-card:hover .mao-trigram-label {
+  opacity: 1;
 }
 
 .mao-stat-unit {
@@ -534,6 +1751,46 @@
   text-overflow: ellipsis;
 }
 
+/* 三网丢包卡片专属高密度辅助栏排版 */
+.mao-stat-carrier-caption {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+
+.mao-stat-carrier-item {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.2px;
+}
+
+.mao-stat-carrier-sep {
+  display: inline-block;
+  margin: 0 3px;
+  opacity: 0.55;
+  user-select: none;
+}
+
+/* 在平板竖屏及中等屏幕 (769px ~ 1100px) 空间紧凑时，微调间距与微图，保证三网文字完整显示不被截断 */
+@media (min-width: 769px) and (max-width: 1100px) {
+  .mao-stat-card[data-metric="loss"] .mao-stat-visual {
+    width: 36px;
+    height: 36px;
+  }
+
+  .mao-stat-card[data-metric="loss"] .mao-stat-carrier-caption {
+    font-size: 10px;
+  }
+
+  .mao-stat-carrier-sep {
+    margin: 0 1.5px;
+  }
+
+  .mao-stat-carrier-item {
+    letter-spacing: -0.35px;
+  }
+}
+
 /* 右侧进度与健康状态侧栏 */
 .mao-hero-side {
   display: flex;
@@ -542,22 +1799,32 @@
 }
 
 .mao-progress-container {
-  height: 100%;
   width: 100%;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   border-radius: 16px;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(8px) saturate(140%);
+  -webkit-backdrop-filter: blur(8px) saturate(140%);
   padding: clamp(14px, 1.8vw, 18px);
   gap: 14px;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.02);
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.04);
   transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
 
+@media (min-width: 1180px) {
+  .mao-progress-container {
+    height: 100%;
+    justify-content: space-between;
+  }
+}
+
 :root[data-appearance="dark"] .mao-progress-container {
-  background: #1c1c1f;
+  background: rgba(24, 24, 28, 0.66);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: 0 2px 8px 0 rgba(0, 0, 0, 0.25);
 }
@@ -644,32 +1911,7 @@
   border-color: color-mix(in srgb, #f97316 35%, transparent);
 }
 
-/* 赛博朋克 2077：集群状态徽章（全健康=斯安威斯坦电光青；存在离线=夜之城警告亮黄） */
-.mao-progress-container[data-palette="cyberpunk"] .mao-status-pill.is-healthy {
-  background: color-mix(in srgb, #0891b2 10%, transparent);
-  color: #0891b2;
-  border-color: color-mix(in srgb, #0891b2 35%, transparent);
-}
-
-:root[data-appearance="dark"] .mao-progress-container[data-palette="cyberpunk"] .mao-status-pill.is-healthy {
-  color: #00f0ff;
-  background: color-mix(in srgb, #00f0ff 14%, transparent);
-  border-color: color-mix(in srgb, #00f0ff 38%, transparent);
-}
-
-.mao-progress-container[data-palette="cyberpunk"] .mao-status-pill.is-warning {
-  background: color-mix(in srgb, #ca8a04 12%, transparent);
-  color: #ca8a04;
-  border-color: color-mix(in srgb, #ca8a04 35%, transparent);
-}
-
-:root[data-appearance="dark"] .mao-progress-container[data-palette="cyberpunk"] .mao-status-pill.is-warning {
-  color: #fcee0a;
-  background: color-mix(in srgb, #fcee0a 15%, transparent);
-  border-color: color-mix(in srgb, #fcee0a 38%, transparent);
-}
-
-/* 命运石之门：集群状态徽章（全健康=氖气暖橙；存在离线=电离金黄） */
+/* 命运石之门：集群状态徽章（全健康=纯正氖气暖橙；存在离线=世界线收敛警报红，彻底告别与 ACTIVE 撞金黄色） */
 .mao-progress-container[data-palette="divergence"] .mao-status-pill.is-healthy {
   background: color-mix(in srgb, #ea580c 10%, transparent);
   color: #ea580c;
@@ -693,6 +1935,32 @@
   background: color-mix(in srgb, #ef4444 15%, transparent);
   border-color: color-mix(in srgb, #ef4444 38%, transparent);
 }
+
+/* 云雾抹茶：集群状态徽章（全健康=纯正抹茶绿；存在离线=温润琥珀橙） */
+.mao-progress-container[data-palette="aurora"] .mao-status-pill.is-healthy {
+  background: color-mix(in srgb, #58a021 12%, transparent);
+  color: #58a021;
+  border-color: color-mix(in srgb, #58a021 35%, transparent);
+}
+
+:root[data-appearance="dark"] .mao-progress-container[data-palette="aurora"] .mao-status-pill.is-healthy {
+  color: #82dd2d;
+  background: color-mix(in srgb, #82dd2d 14%, transparent);
+  border-color: color-mix(in srgb, #82dd2d 35%, transparent);
+}
+
+.mao-progress-container[data-palette="aurora"] .mao-status-pill.is-warning {
+  background: color-mix(in srgb, #d97706 12%, transparent);
+  color: #d97706;
+  border-color: color-mix(in srgb, #d97706 35%, transparent);
+}
+
+:root[data-appearance="dark"] .mao-progress-container[data-palette="aurora"] .mao-status-pill.is-warning {
+  color: #f59e0b;
+  background: color-mix(in srgb, #f59e0b 15%, transparent);
+  border-color: color-mix(in srgb, #f59e0b 38%, transparent);
+}
+
 
 .mao-status-dot {
   width: 6px;
@@ -783,7 +2051,23 @@
 }
 
 .mao-node-block.is-offline {
-  background: var(--status-offline);
+  background: #dcfce7 repeating-linear-gradient(
+    135deg,
+    rgba(22, 163, 74, 0.28) 0,
+    rgba(22, 163, 74, 0.28) 1.5px,
+    transparent 1.5px,
+    transparent 4px
+  );
+}
+
+:root[data-appearance="dark"] .mao-node-block.is-offline {
+  background: #13241b repeating-linear-gradient(
+    135deg,
+    rgba(34, 197, 94, 0.22) 0,
+    rgba(34, 197, 94, 0.22) 1.5px,
+    transparent 1.5px,
+    transparent 4px
+  );
 }
 
 .mao-node-block.is-unknown {
@@ -828,7 +2112,185 @@
 }
 
 .mao-seamless-segment.is-offline {
-  background: var(--status-offline);
+  background: #dcfce7 repeating-linear-gradient(
+    135deg,
+    rgba(22, 163, 74, 0.28) 0,
+    rgba(22, 163, 74, 0.28) 1.5px,
+    transparent 1.5px,
+    transparent 4px
+  );
+}
+
+:root[data-appearance="dark"] .mao-seamless-segment.is-offline {
+  background: #13241b repeating-linear-gradient(
+    135deg,
+    rgba(34, 197, 94, 0.22) 0,
+    rgba(34, 197, 94, 0.22) 1.5px,
+    transparent 1.5px,
+    transparent 4px
+  );
+}
+
+/* 经典标准方案：集群状态经典模式在线指示条与离线指示条（浅色嫩绿斜条纹，深色暗幽绿斜条纹） */
+.mao-progress-container[data-palette="default"] .mao-node-block.is-online,
+.mao-progress-container[data-palette="default"] .mao-seamless-segment.is-online,
+.mao-progress-container:not([data-palette]) .mao-node-block.is-online,
+.mao-progress-container:not([data-palette]) .mao-seamless-segment.is-online {
+  background: #22c55e;
+}
+
+.mao-progress-container[data-palette="default"] .mao-node-block.is-offline,
+.mao-progress-container[data-palette="default"] .mao-seamless-segment.is-offline,
+.mao-progress-container:not([data-palette]) .mao-node-block.is-offline,
+.mao-progress-container:not([data-palette]) .mao-seamless-segment.is-offline {
+  background: #dcfce7 repeating-linear-gradient(
+    135deg,
+    rgba(22, 163, 74, 0.28) 0,
+    rgba(22, 163, 74, 0.28) 1.5px,
+    transparent 1.5px,
+    transparent 4px
+  ) !important;
+}
+
+:root:not([data-appearance="dark"]) .mao-progress-container[data-palette="default"] .mao-node-block.is-offline,
+:root:not([data-appearance="dark"]) .mao-progress-container[data-palette="default"] .mao-seamless-segment.is-offline,
+:root:not([data-appearance="dark"]) .mao-progress-container:not([data-palette]) .mao-node-block.is-offline,
+:root:not([data-appearance="dark"]) .mao-progress-container:not([data-palette]) .mao-seamless-segment.is-offline {
+  background: #dcfce7 repeating-linear-gradient(
+    135deg,
+    rgba(22, 163, 74, 0.28) 0,
+    rgba(22, 163, 74, 0.28) 1.5px,
+    transparent 1.5px,
+    transparent 4px
+  ) !important;
+}
+
+:root[data-appearance="dark"] .mao-progress-container[data-palette="default"] .mao-node-block.is-online,
+:root[data-appearance="dark"] .mao-progress-container[data-palette="default"] .mao-seamless-segment.is-online,
+:root[data-appearance="dark"] .mao-progress-container:not([data-palette]) .mao-node-block.is-online,
+:root[data-appearance="dark"] .mao-progress-container:not([data-palette]) .mao-seamless-segment.is-online {
+  background: #22c55e;
+  box-shadow: 0 0 5px rgba(34, 197, 94, 0.4);
+}
+
+:root[data-appearance="dark"] .mao-progress-container[data-palette="default"] .mao-node-block.is-offline,
+:root[data-appearance="dark"] .mao-progress-container[data-palette="default"] .mao-seamless-segment.is-offline,
+:root[data-appearance="dark"] .mao-progress-container:not([data-palette]) .mao-node-block.is-offline,
+:root[data-appearance="dark"] .mao-progress-container:not([data-palette]) .mao-seamless-segment.is-offline {
+  background: #13241b repeating-linear-gradient(
+    135deg,
+    rgba(34, 197, 94, 0.22) 0,
+    rgba(34, 197, 94, 0.22) 1.5px,
+    transparent 1.5px,
+    transparent 4px
+  ) !important;
+  box-shadow: none !important;
+}
+
+/* EVA 初号机：集群状态经典模式在线指示条（浅色模式初号机紫，深色模式荧光绿高亮）与离线指示条（浅色浅紫斜条纹，深色暗冷绿荧光斜条纹） */
+.mao-progress-container[data-palette="eva"] .mao-node-block.is-online,
+.mao-progress-container[data-palette="eva"] .mao-seamless-segment.is-online,
+[data-palette="eva"] .mao-node-block.is-online,
+[data-palette="eva"] .mao-seamless-segment.is-online {
+  background: #7c3aed !important;
+}
+
+.mao-progress-container[data-palette="eva"] .mao-node-block.is-offline,
+.mao-progress-container[data-palette="eva"] .mao-seamless-segment.is-offline,
+[data-palette="eva"] .mao-node-block.is-offline,
+[data-palette="eva"] .mao-seamless-segment.is-offline {
+  background: #ede9fe repeating-linear-gradient(
+    135deg,
+    rgba(124, 58, 237, 0.28) 0,
+    rgba(124, 58, 237, 0.28) 1.5px,
+    transparent 1.5px,
+    transparent 4px
+  ) !important;
+}
+
+:root:not([data-appearance="dark"]) .mao-progress-container[data-palette="eva"] .mao-node-block.is-online,
+:root:not([data-appearance="dark"]) .mao-progress-container[data-palette="eva"] .mao-seamless-segment.is-online,
+:root:not([data-appearance="dark"]) [data-palette="eva"] .mao-node-block.is-online,
+:root:not([data-appearance="dark"]) [data-palette="eva"] .mao-seamless-segment.is-online {
+  background: #7c3aed !important;
+}
+
+:root:not([data-appearance="dark"]) .mao-progress-container[data-palette="eva"] .mao-node-block.is-offline,
+:root:not([data-appearance="dark"]) .mao-progress-container[data-palette="eva"] .mao-seamless-segment.is-offline,
+:root:not([data-appearance="dark"]) [data-palette="eva"] .mao-node-block.is-offline,
+:root:not([data-appearance="dark"]) [data-palette="eva"] .mao-seamless-segment.is-offline {
+  background: #ede9fe repeating-linear-gradient(
+    135deg,
+    rgba(124, 58, 237, 0.28) 0,
+    rgba(124, 58, 237, 0.28) 1.5px,
+    transparent 1.5px,
+    transparent 4px
+  ) !important;
+}
+
+:root[data-appearance="dark"] .mao-progress-container[data-palette="eva"] .mao-node-block.is-online,
+:root[data-appearance="dark"] .mao-progress-container[data-palette="eva"] .mao-seamless-segment.is-online,
+:root[data-appearance="dark"] [data-palette="eva"] .mao-node-block.is-online,
+:root[data-appearance="dark"] [data-palette="eva"] .mao-seamless-segment.is-online {
+  background: #00ff66 !important;
+  box-shadow: 0 0 6px rgba(0, 255, 102, 0.45);
+}
+
+:root[data-appearance="dark"] .mao-progress-container[data-palette="eva"] .mao-node-block.is-offline,
+:root[data-appearance="dark"] .mao-progress-container[data-palette="eva"] .mao-seamless-segment.is-offline,
+:root[data-appearance="dark"] [data-palette="eva"] .mao-node-block.is-offline,
+:root[data-appearance="dark"] [data-palette="eva"] .mao-seamless-segment.is-offline {
+  background: #14261b repeating-linear-gradient(
+    135deg,
+    rgba(0, 255, 102, 0.22) 0,
+    rgba(0, 255, 102, 0.22) 1.5px,
+    transparent 1.5px,
+    transparent 4px
+  ) !important;
+  box-shadow: none !important;
+}
+
+/* 命运石之门：集群状态经典模式在线指示条（辉光管放电暖橙）与离线指示条（同色系斜条纹） */
+.mao-progress-container[data-palette="divergence"] .mao-node-block.is-online,
+.mao-progress-container[data-palette="divergence"] .mao-seamless-segment.is-online,
+[data-palette="divergence"] .mao-node-block.is-online,
+[data-palette="divergence"] .mao-seamless-segment.is-online {
+  background: #ea580c !important;
+}
+
+.mao-progress-container[data-palette="divergence"] .mao-node-block.is-offline,
+.mao-progress-container[data-palette="divergence"] .mao-seamless-segment.is-offline,
+[data-palette="divergence"] .mao-node-block.is-offline,
+[data-palette="divergence"] .mao-seamless-segment.is-offline {
+  background: #ffedd5 repeating-linear-gradient(
+    135deg,
+    rgba(234, 88, 12, 0.4) 0,
+    rgba(234, 88, 12, 0.4) 1.5px,
+    transparent 1.5px,
+    transparent 4px
+  ) !important;
+}
+
+:root[data-appearance="dark"] .mao-progress-container[data-palette="divergence"] .mao-node-block.is-online,
+:root[data-appearance="dark"] .mao-progress-container[data-palette="divergence"] .mao-seamless-segment.is-online,
+:root[data-appearance="dark"] [data-palette="divergence"] .mao-node-block.is-online,
+:root[data-appearance="dark"] [data-palette="divergence"] .mao-seamless-segment.is-online {
+  background: #ff7700 !important;
+  box-shadow: 0 0 7px rgba(255, 119, 0, 0.5);
+}
+
+:root[data-appearance="dark"] .mao-progress-container[data-palette="divergence"] .mao-node-block.is-offline,
+:root[data-appearance="dark"] .mao-progress-container[data-palette="divergence"] .mao-seamless-segment.is-offline,
+:root[data-appearance="dark"] [data-palette="divergence"] .mao-node-block.is-offline,
+:root[data-appearance="dark"] [data-palette="divergence"] .mao-seamless-segment.is-offline {
+  background: #24160e repeating-linear-gradient(
+    135deg,
+    rgba(255, 119, 0, 0.35) 0,
+    rgba(255, 119, 0, 0.35) 1.5px,
+    transparent 1.5px,
+    transparent 4px
+  ) !important;
+  box-shadow: none !important;
 }
 
 .mao-progress-section-footer {
@@ -845,49 +2307,15 @@
   position: relative;
   gap: 12px;
   height: 100%;
-  min-height: 236px;
   justify-content: space-between;
 }
 
-.mao-matrix-status-tags {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
+@media (min-width: 1180px) {
+  .mao-matrix-section {
+    min-height: 236px;
+  }
 }
 
-.mao-matrix-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 3.5px;
-  font-size: 10.5px;
-  font-weight: 650;
-  padding: 1.5px 6px;
-  border-radius: 999px;
-  line-height: 1.2;
-}
-
-.mao-matrix-tag .dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 999px;
-  background: currentColor;
-}
-
-.mao-matrix-tag.is-online {
-  color: var(--status-success, #10b981);
-  background: color-mix(in srgb, var(--status-success, #10b981) 12%, transparent);
-}
-
-.mao-matrix-tag.is-high-load {
-  color: var(--status-warning, #f59e0b);
-  background: color-mix(in srgb, var(--status-warning, #f59e0b) 14%, transparent);
-}
-
-.mao-matrix-tag.is-offline {
-  color: var(--status-offline, #ef4444);
-  background: color-mix(in srgb, var(--status-offline, #ef4444) 14%, transparent);
-}
 
 .mao-heatmap-wrap {
   position: relative;
@@ -901,9 +2329,9 @@
   gap: 3.5px;
   width: 100%;
   box-sizing: border-box;
-  padding: 5px 6px;
-  /* 默认（<= 100 台标准 5 行矩阵）：自适应舒展，彻底固定，不产生任何滚动或回弹 */
-  overflow: hidden !important;
+  padding: 10px 8px;
+  /* 默认（<= 100 台标准 5 行矩阵）：自适应舒展，允许光晕自然羽化，杜绝硬边截断 */
+  overflow: visible;
 }
 
 /* 仅在超出 100 台（出现第 6 行及以上机位）时，才限制高度并开启平滑无痕垂直滚动 */
@@ -936,6 +2364,7 @@
   from {
     opacity: 0;
   }
+
   to {
     opacity: 1;
   }
@@ -945,19 +2374,18 @@
   width: 100%;
   aspect-ratio: 1 / 1;
   padding: 0;
-  border: 1px solid rgba(0, 0, 0, 0.05);
+  border: none;
   border-radius: 3px;
   cursor: pointer;
   outline: none !important;
   position: relative;
   appearance: none;
   -webkit-appearance: none;
-  background-clip: padding-box;
   transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, filter 120ms ease, opacity 120ms ease;
 }
 
 :root[data-appearance="dark"] .mao-heatmap-cell {
-  border-color: rgba(255, 255, 255, 0.08);
+  border: none;
 }
 
 /* 方案 A：外置独立外框 —— 悬空于方块外部（留有 1.3px 留白间隙），完全不侵入方块内部颜色，纯 opacity 渐变杜绝首帧纯色闪烁 */
@@ -979,12 +2407,19 @@
   box-shadow: none;
 }
 
-.mao-heatmap-cell.is-low-load:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit) {
-  background: #34d399;
+.mao-heatmap-cell.is-low-load:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit),
+.mao-legend-box.is-low-load {
+  background: rgba(16, 185, 129, 0.28);
+}
+
+:root[data-appearance="dark"] .mao-heatmap-cell.is-low-load:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit),
+:root[data-appearance="dark"] .mao-legend-box.is-low-load {
+  background: #064e3b;
 }
 
 .mao-heatmap-cell.is-medium-load:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit) {
-  background: #10b981;
+  background: #22c55e;
+  box-shadow: 0 0 5px rgba(34, 197, 94, 0.45);
 }
 
 .mao-heatmap-cell.is-high-load:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit) {
@@ -1000,57 +2435,35 @@
 
 /* EVA 初号机 (Unit-01) 方块矩阵专属主题配色：低载=初号机机体紫(#7c3aed) · 中载=荧光激活绿(#00ff66) · 高载=装甲警告橙(#f97316) · 离线=暴走血红(#ef4444) */
 .mao-matrix-section[data-palette="eva"] .mao-heatmap-cell.is-low-load:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit),
-.mao-matrix-section[data-palette="eva"] .mao-legend-box.is-low-load {
-  background: #7c3aed;
+.mao-matrix-section[data-palette="eva"] .mao-legend-box.is-low-load,
+:root[data-appearance="dark"] .mao-matrix-section[data-palette="eva"] .mao-legend-box.is-low-load {
+  background: #7c3aed !important;
 }
 
 .mao-matrix-section[data-palette="eva"] .mao-heatmap-cell.is-medium-load:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit) {
-  background: #00ff66;
+  background: #00ff66 !important;
   box-shadow: 0 0 5px rgba(0, 255, 102, 0.45);
 }
 
-.mao-matrix-section[data-palette="eva"] .mao-legend-box.is-medium-load {
-  background: #00ff66;
+.mao-matrix-section[data-palette="eva"] .mao-legend-box.is-medium-load,
+:root[data-appearance="dark"] .mao-matrix-section[data-palette="eva"] .mao-legend-box.is-medium-load {
+  background: #00ff66 !important;
 }
 
 .mao-matrix-section[data-palette="eva"] .mao-heatmap-cell.is-high-load:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit) {
-  background: #f97316;
+  background: #f97316 !important;
   box-shadow: 0 0 4px rgba(249, 115, 22, 0.45);
 }
 
-.mao-matrix-section[data-palette="eva"] .mao-legend-box.is-high-load {
-  background: #f97316;
+.mao-matrix-section[data-palette="eva"] .mao-legend-box.is-high-load,
+:root[data-appearance="dark"] .mao-matrix-section[data-palette="eva"] .mao-legend-box.is-high-load {
+  background: #f97316 !important;
 }
 
 .mao-matrix-section[data-palette="eva"] .mao-heatmap-cell.is-offline:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit) {
-  background: #ef4444;
+  background: #ef4444 !important;
   box-shadow: 0 0 5px rgba(239, 68, 68, 0.6);
 }
-
-/* 赛博朋克 2077：低载=电光青(#00f0ff) · 中载=霓虹亮黄(#fcee0a) · 高载=超频绯红(#ff0055) · 离线=赛博警报红(#ef4444) */
-.mao-matrix-section[data-palette="cyberpunk"] .mao-heatmap-cell.is-low-load:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit),
-.mao-matrix-section[data-palette="cyberpunk"] .mao-legend-box.is-low-load {
-  background: #00f0ff;
-  box-shadow: 0 0 4px rgba(0, 240, 255, 0.4);
-}
-
-.mao-matrix-section[data-palette="cyberpunk"] .mao-heatmap-cell.is-medium-load:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit),
-.mao-matrix-section[data-palette="cyberpunk"] .mao-legend-box.is-medium-load {
-  background: #fcee0a;
-  box-shadow: 0 0 5px rgba(252, 238, 10, 0.5);
-}
-
-.mao-matrix-section[data-palette="cyberpunk"] .mao-heatmap-cell.is-high-load:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit),
-.mao-matrix-section[data-palette="cyberpunk"] .mao-legend-box.is-high-load {
-  background: #ff0055;
-  box-shadow: 0 0 6px rgba(255, 0, 85, 0.6);
-}
-
-.mao-matrix-section[data-palette="cyberpunk"] .mao-heatmap-cell.is-offline:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit) {
-  background: #ef4444;
-  box-shadow: 0 0 6px rgba(239, 68, 68, 0.7);
-}
-
 
 /* 命运石之门：低载=深邃休眠暗琥珀(#78350f) · 中载=高亮氖气放电暖橙(#ff7700，带强光晕) · 高载=电离白炽金黄(#facc15) · 离线=警报红(#ef4444) */
 .mao-matrix-section[data-palette="divergence"] .mao-heatmap-cell.is-low-load:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit),
@@ -1140,34 +2553,51 @@
    彻底杜绝散落选择器造成的权重竞争、深浅模式覆盖与空槽串色。
    ========================================================================== */
 
-/* 1. 默认经典配色（SAO 暖金橙 + 6 维标准指标色）Tokens */
+/* 1. 默认经典配色（活跃传输翠绿 #22c55e + 6 维标准指标色）Tokens */
 :root,
 [data-palette="default"],
 .mao-matrix-section,
 .mao-pattern-canvas {
-  --matrix-boot-pixel-bg: #ff9600;
-  --matrix-boot-pixel-border: rgba(255, 220, 100, 0.9);
-  --matrix-boot-pixel-shadow: 0 0 9px rgba(255, 150, 0, 0.65), 0 0 2px rgba(255, 220, 100, 0.95);
-  --matrix-boot-beam-glow: #ff9600;
-  --matrix-boot-pulse-anim: sao-boot-pulse;
+  --matrix-boot-pixel-bg: #22c55e;
+  --matrix-boot-pixel-border: rgba(134, 239, 172, 0.9);
+  --matrix-boot-pixel-shadow: 0 0 9px rgba(34, 197, 94, 0.65), 0 0 2px rgba(134, 239, 172, 0.95);
+  --matrix-boot-beam-glow: #22c55e;
+  --matrix-boot-pulse-anim: sao-boot-pulse-emerald;
 
-  /* 动效专用典故色谱调度令牌 (默认经典 SAO：暖金橙 + 闪烁白炽金) */
-  --matrix-boot-fx-channel-a: #ff9600;
-  --matrix-boot-fx-channel-b: #ffd700;
-  --matrix-boot-fx-glow-a: rgba(255, 150, 0, 0.9);
-  --matrix-boot-fx-glow-b: rgba(255, 215, 0, 0.9);
-  --matrix-boot-fx-flux: #ff9600;
-  --matrix-boot-fx-flux-border: #ffd700;
-  --matrix-boot-fx-flux-glow: rgba(255, 150, 0, 0.95);
+  /* 动效专用典故色谱调度令牌 (默认经典：活跃翠绿 + 闪烁青亮浅绿) */
+  --matrix-boot-fx-channel-a: #22c55e;
+  --matrix-boot-fx-channel-b: #86efac;
+  --matrix-boot-fx-glow-a: rgba(34, 197, 94, 0.9);
+  --matrix-boot-fx-glow-b: rgba(134, 239, 172, 0.9);
+  --matrix-boot-fx-flux: #22c55e;
+  --matrix-boot-fx-flux-border: #86efac;
+  --matrix-boot-fx-flux-glow: rgba(34, 197, 94, 0.95);
 
-  /* 指标卡片 6 维标准图标色（深浅模式保持同一套色值，避免撞色） */
+  /* 指标卡片 11 维标准图标色（深浅模式保持同一套色值，避免撞色） */
   --metric-connections-color: #10b981;
   --metric-cpu-color: #f59e0b;
   --metric-ram-color: #6366f1;
   --metric-disk-color: #f97316;
   --metric-traffic-color: #0284c7;
-  --metric-uptime-color: #06b6d4;
+  --metric-uptime-color: #ff2d55;
   --metric-asset-color: #eab308;
+  --metric-nodes-color: #10b981;
+  --metric-bandwidth-color: #06b6d4;
+  --metric-swap-color: #a855f7;
+  --metric-process-color: #0ea5e9;
+  --metric-cores-color: var(--metric-disk-color, #f97316);
+  --loss-color-good: #8b5cf6;
+  --loss-color-warning: #fbbf24;
+  --loss-color-error: #ef4444;
+  --metric-loss-color: var(--loss-color-good);
+}
+
+:root:not([data-appearance="dark"]) {
+  --metric-uptime-color: #e11d48;
+  --loss-color-good: #7c3aed;
+  --loss-color-warning: #d97706;
+  --loss-color-error: #dc2626;
+  --metric-loss-color: var(--loss-color-good);
 }
 
 /* 2. EVA 初号机配色（初号机紫 + 荧光绿 + 警告橙）Tokens */
@@ -1190,56 +2620,40 @@
   --matrix-boot-fx-flux-glow: rgba(168, 85, 247, 0.95);
 
   /* 指标卡片 EVA 初号机专属机能色系（默认 / 深色模式：高亮霓虹光感） */
-  --metric-connections-color: #00ff66;
+  --metric-connections-color: #a3e635;
   --metric-cpu-color: #f97316;
   --metric-ram-color: #3b82f6;
-  --metric-disk-color: #f43f5e;
+  --metric-disk-color: #94a3b8;
   --metric-traffic-color: #06b6d4;
-  --metric-uptime-color: #00e5ff;
+  --metric-uptime-color: #ff6347;
   --metric-asset-color: #f59e0b;
+  --metric-nodes-color: #84cc16;
+  --metric-bandwidth-color: #00e5ff;
+  --metric-swap-color: #a855f7;
+  --metric-process-color: #c084fc;
+  --metric-cores-color: var(--metric-disk-color, #94a3b8);
+  --loss-color-good: #8b5cf6;
+  --loss-color-warning: #facc15;
+  --loss-color-error: #ff003c;
+  --metric-loss-color: var(--loss-color-good);
 }
 
-/* EVA 浅色模式特化：活跃连接换为沉稳护眼的高对比机能绿，内存用量换为初号机深紫，舒适且不刺眼 */
+/* EVA 浅色模式特化：活跃连接采用高辨识度翡翠绿，节点在线采用质感青柠绿，硬盘采用机甲深钛灰 */
 :root:not([data-appearance="dark"]) [data-palette="eva"] {
-  --metric-connections-color: #16a34a;
+  --metric-connections-color: #10b981;
   --metric-ram-color: #2563eb;
-  --metric-uptime-color: #0891b2;
+  --metric-disk-color: #64748b;
+  --metric-uptime-color: #c53030;
+  --metric-nodes-color: #65a30d;
+  --metric-bandwidth-color: #0891b2;
+  --metric-swap-color: #9333ea;
+  --metric-process-color: #8b5cf6;
+  --metric-cores-color: var(--metric-disk-color, #64748b);
+  --loss-color-good: #7c3aed;
+  --loss-color-warning: #facc15;
+  --loss-color-error: #dc2626;
+  --metric-loss-color: var(--loss-color-good);
 }
-
-/* 3. 赛博朋克 2077 配色（斯安威斯坦电光青 + 霓虹亮黄 + 义体过载绯红）Tokens */
-[data-palette="cyberpunk"],
-.mao-pattern-canvas[data-palette="cyberpunk"] {
-  --matrix-boot-pixel-bg: #00f0ff;
-  --matrix-boot-pixel-border: #a5f3fc;
-  --matrix-boot-pixel-shadow: 0 0 12px rgba(0, 240, 255, 0.85), 0 0 3px rgba(165, 243, 252, 0.95);
-  --matrix-boot-beam-glow: #00f0ff;
-  --matrix-boot-pulse-anim: sao-boot-pulse-cyberpunk;
-
-  /* 动效专用典故色谱 (赛博朋克：斯安威斯坦青 ✕ 义眼品红，超载金黄) */
-  --matrix-boot-fx-channel-a: #00f0ff;
-  --matrix-boot-fx-channel-b: #ff007f;
-  --matrix-boot-fx-glow-a: rgba(0, 240, 255, 0.95);
-  --matrix-boot-fx-glow-b: rgba(255, 0, 127, 0.95);
-  --matrix-boot-fx-flux: #ff007f;
-  --matrix-boot-fx-flux-border: #f472b6;
-  --matrix-boot-fx-flux-glow: rgba(255, 0, 127, 0.95);
-
-  /* 指标卡片：电光青、霓虹黄、过载粉红、夜总会紫 */
-  --metric-connections-color: #00f0ff;
-  --metric-cpu-color: #fcee0a;
-  --metric-ram-color: #ff0055;
-  --metric-disk-color: #a855f7;
-  --metric-traffic-color: #00e5ff;
-  --metric-uptime-color: #facc15;
-  --metric-asset-color: #fbbf24;
-}
-
-:root:not([data-appearance="dark"]) [data-palette="cyberpunk"] {
-  --metric-connections-color: #0891b2;
-  --metric-cpu-color: #ca8a04;
-  --metric-ram-color: #e11d48;
-}
-
 
 /* 7. 命运石之门 · 辉光数码管配色（纯正真空管放电琥珀暖橙，彻底消灭孤立杂色）Tokens */
 [data-palette="divergence"],
@@ -1259,7 +2673,7 @@
   --matrix-boot-fx-flux-border: #fdba74;
   --matrix-boot-fx-flux-glow: rgba(234, 88, 12, 0.95);
 
-  /* 全部 6 个指标卡片统一为纯正通透的辉光管放电暖橙，消除 CPU/资产发黄的突兀感 */
+  /* 全部 11 个指标卡片统一为纯正通透的辉光管放电暖橙，消除孤立杂色 */
   --metric-connections-color: #ff7700;
   --metric-cpu-color: #ff7700;
   --metric-ram-color: #ff7700;
@@ -1267,6 +2681,15 @@
   --metric-traffic-color: #ff7700;
   --metric-uptime-color: #ff7700;
   --metric-asset-color: #ff7700;
+  --metric-nodes-color: #ff7700;
+  --metric-bandwidth-color: #ff7700;
+  --metric-swap-color: #ff7700;
+  --metric-process-color: #ff7700;
+  --metric-cores-color: #ff7700;
+  --loss-color-good: #ff7700;
+  --loss-color-warning: #ff7700;
+  --loss-color-error: #ff7700;
+  --metric-loss-color: #ff7700;
 }
 
 :root:not([data-appearance="dark"]) [data-palette="divergence"] {
@@ -1277,6 +2700,15 @@
   --metric-traffic-color: #ea580c;
   --metric-uptime-color: #ea580c;
   --metric-asset-color: #ea580c;
+  --metric-nodes-color: #ea580c;
+  --metric-bandwidth-color: #ea580c;
+  --metric-swap-color: #ea580c;
+  --metric-process-color: #ea580c;
+  --metric-cores-color: #ea580c;
+  --loss-color-good: #ea580c;
+  --loss-color-warning: #ea580c;
+  --loss-color-error: #ea580c;
+  --metric-loss-color: #ea580c;
 }
 
 
@@ -1287,8 +2719,6 @@
 .mao-matrix-section .mao-heatmap-cell.is-sao-beam,
 .mao-matrix-section .mao-heatmap-cell.is-cyber-glitch-channel-a,
 .mao-matrix-section .mao-heatmap-cell.is-cyber-glitch-channel-b,
-.mao-matrix-section .mao-heatmap-cell.is-cyber-glitch-cyan,
-.mao-matrix-section .mao-heatmap-cell.is-cyber-glitch-magenta,
 .mao-matrix-section .mao-heatmap-cell.is-flux-jumping,
 .mao-heatmap-cell.is-sao-pixel,
 .mao-heatmap-cell.is-sao-bg,
@@ -1296,8 +2726,6 @@
 .mao-heatmap-cell.is-sao-beam,
 .mao-heatmap-cell.is-cyber-glitch-channel-a,
 .mao-heatmap-cell.is-cyber-glitch-channel-b,
-.mao-heatmap-cell.is-cyber-glitch-cyan,
-.mao-heatmap-cell.is-cyber-glitch-magenta,
 .mao-heatmap-cell.is-flux-jumping {
   border-style: solid !important;
   border-width: 1px !important;
@@ -1311,8 +2739,6 @@
 .mao-heatmap-cell.is-sao-beam::after,
 .mao-heatmap-cell.is-cyber-glitch-channel-a::after,
 .mao-heatmap-cell.is-cyber-glitch-channel-b::after,
-.mao-heatmap-cell.is-cyber-glitch-cyan::after,
-.mao-heatmap-cell.is-cyber-glitch-magenta::after,
 .mao-heatmap-cell.is-flux-jumping::after {
   display: none !important;
 }
@@ -1321,6 +2747,7 @@
 .mao-heatmap-cell.is-cyber-glitch-shift-left {
   transform: translateX(-3.5px) !important;
 }
+
 .mao-heatmap-cell.is-cyber-glitch-shift-right {
   transform: translateX(3.5px) !important;
 }
@@ -1328,9 +2755,7 @@
 /* 动效专用色谱调度：神经故障爆闪色散（双通道：主通道 Channel A ✕ 辅助对比通道 Channel B）
    100% 由当前主题的典故色谱驱动，EVA下为紫绿，赛博朋克下为青粉，石头门下为橙金，SAO下为橙黄 */
 .mao-heatmap-cell.is-cyber-glitch-channel-a,
-.mao-pattern-cell.is-cyber-glitch-channel-a,
-.mao-heatmap-cell.is-cyber-glitch-cyan,
-.mao-pattern-cell.is-cyber-glitch-cyan {
+.mao-pattern-cell.is-cyber-glitch-channel-a {
   background: var(--matrix-boot-fx-channel-a, #00f0ff) !important;
   border-color: var(--matrix-boot-fx-channel-a, #38bdf8) !important;
   box-shadow: 0 0 12px var(--matrix-boot-fx-glow-a, rgba(0, 240, 255, 0.95)), 0 0 3px var(--matrix-boot-fx-channel-a, #0284c7) !important;
@@ -1339,9 +2764,7 @@
 }
 
 .mao-heatmap-cell.is-cyber-glitch-channel-b,
-.mao-pattern-cell.is-cyber-glitch-channel-b,
-.mao-heatmap-cell.is-cyber-glitch-magenta,
-.mao-pattern-cell.is-cyber-glitch-magenta {
+.mao-pattern-cell.is-cyber-glitch-channel-b {
   background: var(--matrix-boot-fx-channel-b, #ff007f) !important;
   border-color: var(--matrix-boot-fx-channel-b, #f43f5e) !important;
   box-shadow: 0 0 12px var(--matrix-boot-fx-glow-b, rgba(255, 0, 127, 0.95)), 0 0 3px var(--matrix-boot-fx-channel-b, #e11d48) !important;
@@ -1356,7 +2779,7 @@
   background: var(--_flux-color) !important;
   border-color: var(--matrix-boot-fx-flux-border, color-mix(in srgb, var(--_flux-color) 75%, #ffffff)) !important;
   box-shadow: 0 0 10px var(--matrix-boot-fx-flux-glow, color-mix(in srgb, var(--_flux-color) 75%, transparent)),
-              0 0 3px var(--matrix-boot-fx-flux-border, color-mix(in srgb, var(--_flux-color) 75%, #ffffff)) !important;
+    0 0 3px var(--matrix-boot-fx-flux-border, color-mix(in srgb, var(--_flux-color) 75%, #ffffff)) !important;
   opacity: 0.95 !important;
   z-index: 4;
 }
@@ -1367,7 +2790,7 @@
   background: var(--_flux-color) !important;
   border-color: var(--matrix-boot-fx-flux-border, color-mix(in srgb, var(--_flux-color) 85%, #ffffff)) !important;
   box-shadow: 0 0 12px var(--matrix-boot-fx-flux-glow, color-mix(in srgb, var(--_flux-color) 85%, transparent)),
-              0 0 4px var(--matrix-boot-fx-flux-border, color-mix(in srgb, var(--_flux-color) 85%, #ffffff)) !important;
+    0 0 4px var(--matrix-boot-fx-flux-border, color-mix(in srgb, var(--_flux-color) 85%, #ffffff)) !important;
   opacity: 1 !important;
   z-index: 4;
 }
@@ -1447,11 +2870,56 @@
   transition: all 350ms cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
+@keyframes sao-boot-pulse-mint-dark {
+
+  0%,
+  100% {
+    filter: brightness(1);
+    box-shadow: 0 0 6px rgba(6, 78, 59, 0.6);
+  }
+
+  50% {
+    filter: brightness(1.35);
+    box-shadow: 0 0 14px rgba(52, 211, 153, 0.65), 0 0 3px rgba(110, 231, 183, 0.8);
+  }
+}
+
+@keyframes sao-boot-pulse-mint {
+
+  0%,
+  100% {
+    filter: brightness(1);
+    box-shadow: 0 0 6px rgba(110, 231, 183, 0.5);
+  }
+
+  50% {
+    filter: brightness(1.28);
+    box-shadow: 0 0 15px rgba(110, 231, 183, 0.95), 0 0 3px rgba(209, 250, 229, 0.95);
+  }
+}
+
+@keyframes sao-boot-pulse-emerald {
+
+  0%,
+  100% {
+    filter: brightness(1);
+    box-shadow: 0 0 6px rgba(34, 197, 94, 0.5);
+  }
+
+  50% {
+    filter: brightness(1.28);
+    box-shadow: 0 0 15px rgba(34, 197, 94, 0.95), 0 0 3px rgba(187, 247, 208, 0.95);
+  }
+}
+
 @keyframes sao-boot-pulse {
-  0%, 100% {
+
+  0%,
+  100% {
     filter: brightness(1);
     box-shadow: 0 0 6px rgba(255, 150, 0, 0.5);
   }
+
   50% {
     filter: brightness(1.28);
     box-shadow: 0 0 15px rgba(255, 165, 0, 0.95), 0 0 3px rgba(255, 240, 180, 0.95);
@@ -1459,37 +2927,33 @@
 }
 
 @keyframes sao-boot-pulse-eva {
-  0%, 100% {
+
+  0%,
+  100% {
     filter: brightness(1);
     box-shadow: 0 0 7px rgba(124, 58, 237, 0.65), 0 0 2px rgba(192, 132, 252, 0.7);
   }
+
   50% {
     filter: brightness(1.25);
     box-shadow: 0 0 16px rgba(168, 85, 247, 0.95), 0 0 4px #c084fc;
   }
 }
 
-@keyframes sao-boot-pulse-cyberpunk {
-  0%, 100% {
-    filter: brightness(1);
-    box-shadow: 0 0 7px rgba(0, 240, 255, 0.65), 0 0 2px rgba(165, 243, 252, 0.7);
-  }
-  50% {
-    filter: brightness(1.3);
-    box-shadow: 0 0 17px rgba(0, 240, 255, 0.95), 0 0 4px #fcee0a;
-  }
-}
-
 @keyframes sao-boot-pulse-divergence {
-  0%, 100% {
+
+  0%,
+  100% {
     filter: brightness(1);
     box-shadow: 0 0 7px rgba(255, 119, 0, 0.65), 0 0 2px rgba(254, 215, 170, 0.7);
   }
+
   50% {
     filter: brightness(1.3);
     box-shadow: 0 0 17px rgba(255, 119, 0, 0.95), 0 0 4px #facc15;
   }
 }
+
 
 /* 选中高亮状态：仅方块微亮并显现外置外框 */
 .mao-heatmap-cell:not(.is-empty-slot):hover,
@@ -1529,7 +2993,8 @@
 
 .mao-heatmap-tooltip {
   position: absolute;
-  transform: translate(-50%, -100%);
+  transform: translate3d(-50%, -100%, 0);
+  -webkit-font-smoothing: subpixel-antialiased;
   z-index: 50;
   pointer-events: none !important;
   background: rgba(255, 255, 255, 0.95);
@@ -1545,7 +3010,7 @@
 }
 
 .mao-heatmap-tooltip.is-bottom {
-  transform: translate(-50%, 0);
+  transform: translate3d(-50%, 0, 0);
   animation: mao-tooltip-fade-bottom 120ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -1559,24 +3024,24 @@
 @keyframes mao-tooltip-fade-top {
   from {
     opacity: 0;
-    transform: translate(-50%, -94%);
+    transform: translate3d(-50%, -94%, 0);
   }
 
   to {
     opacity: 1;
-    transform: translate(-50%, -100%);
+    transform: translate3d(-50%, -100%, 0);
   }
 }
 
 @keyframes mao-tooltip-fade-bottom {
   from {
     opacity: 0;
-    transform: translate(-50%, -6%);
+    transform: translate3d(-50%, -6%, 0);
   }
 
   to {
     opacity: 1;
-    transform: translate(-50%, 0);
+    transform: translate3d(-50%, 0, 0);
   }
 }
 
@@ -1678,6 +3143,69 @@
   background: rgba(249, 115, 22, 0.25);
   color: #f97316;
 }
+
+/* 云雾抹茶：机架矩阵 Tooltip 状态徽章对齐方格绿色阶梯体系（空闲/活跃/高吞吐/离线） */
+.mao-matrix-section[data-palette="aurora"] .mao-tooltip-status.is-idle,
+.mao-matrix-section[data-palette="aurora"] .mao-tooltip-status.is-healthy,
+[data-palette="aurora"] .mao-heatmap-tooltip .mao-tooltip-status.is-idle,
+[data-palette="aurora"] .mao-heatmap-tooltip .mao-tooltip-status.is-healthy {
+  background: #e5f6d7;
+  color: #497d1b;
+  border: 1px solid rgba(130, 221, 45, 0.45);
+}
+
+:root[data-appearance="dark"] .mao-matrix-section[data-palette="aurora"] .mao-tooltip-status.is-idle,
+:root[data-appearance="dark"] .mao-matrix-section[data-palette="aurora"] .mao-tooltip-status.is-healthy,
+:root[data-appearance="dark"] [data-palette="aurora"] .mao-heatmap-tooltip .mao-tooltip-status.is-idle,
+:root[data-appearance="dark"] [data-palette="aurora"] .mao-heatmap-tooltip .mao-tooltip-status.is-healthy {
+  background: rgba(46, 65, 35, 0.7);
+  color: #a3e635;
+  border: 1px solid rgba(130, 221, 45, 0.25);
+}
+
+.mao-matrix-section[data-palette="aurora"] .mao-tooltip-status.is-active,
+[data-palette="aurora"] .mao-heatmap-tooltip .mao-tooltip-status.is-active {
+  background: #cbf0a1;
+  color: #2b570c;
+  border: 1px solid #82dd2d;
+}
+
+:root[data-appearance="dark"] .mao-matrix-section[data-palette="aurora"] .mao-tooltip-status.is-active,
+:root[data-appearance="dark"] [data-palette="aurora"] .mao-heatmap-tooltip .mao-tooltip-status.is-active {
+  background: rgba(91, 149, 40, 0.4);
+  color: #bef264;
+  border: 1px solid rgba(130, 221, 45, 0.45);
+}
+
+.mao-matrix-section[data-palette="aurora"] .mao-tooltip-status.is-warning,
+[data-palette="aurora"] .mao-heatmap-tooltip .mao-tooltip-status.is-warning {
+  background: rgba(88, 160, 33, 0.18);
+  color: #3b6d11;
+  border: 1px solid rgba(88, 160, 33, 0.38);
+}
+
+:root[data-appearance="dark"] .mao-matrix-section[data-palette="aurora"] .mao-tooltip-status.is-warning,
+:root[data-appearance="dark"] [data-palette="aurora"] .mao-heatmap-tooltip .mao-tooltip-status.is-warning {
+  background: rgba(137, 200, 82, 0.22);
+  color: #89c852;
+  border: 1px solid rgba(137, 200, 82, 0.45);
+}
+
+.mao-matrix-section[data-palette="aurora"] .mao-tooltip-status.is-offline,
+[data-palette="aurora"] .mao-heatmap-tooltip .mao-tooltip-status.is-offline {
+  background: #dce5da;
+  color: #4a5c46;
+  border: 1px solid rgba(120, 145, 115, 0.5);
+}
+
+:root[data-appearance="dark"] .mao-matrix-section[data-palette="aurora"] .mao-tooltip-status.is-offline,
+:root[data-appearance="dark"] [data-palette="aurora"] .mao-heatmap-tooltip .mao-tooltip-status.is-offline {
+  background: #1c251b;
+  color: #8fa886;
+  border: 1px solid rgba(110, 140, 105, 0.4);
+}
+
+
 
 .mao-tooltip-status.is-offline {
   background: rgba(239, 68, 68, 0.15);
@@ -1786,12 +3314,8 @@
   border-color: rgba(255, 255, 255, 0.1);
 }
 
-.mao-legend-box.is-low-load {
-  background: #34d399;
-}
-
 .mao-legend-box.is-medium-load {
-  background: #10b981;
+  background: #22c55e;
 }
 
 .mao-legend-box.is-high-load {
@@ -1830,9 +3354,41 @@
 }
 
 @media (max-width: 768px) {
+  .mao-dashboard-hero {
+    margin-bottom: 20px;
+    padding: 12px;
+    gap: 12px;
+  }
+
   .mao-realtime-charts-grid {
     grid-template-columns: 1fr;
     gap: 8px;
+  }
+
+  /* 移动端集群状态矩阵：消除桌面端强加的 236px 强行拉伸，紧凑包覆并微调内边距 */
+  .mao-cluster-pane {
+    min-height: 0;
+    height: auto;
+  }
+
+  .mao-matrix-section {
+    min-height: 0;
+    height: auto;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 10px 10px 8px;
+  }
+
+  .mao-progress-container {
+    height: auto;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .mao-heatmap-grid {
+    padding: 4px 2px;
+    gap: 3px;
   }
 }
 
@@ -1877,9 +3433,14 @@
 .mao-cluster-pane {
   width: 100%;
   height: 100%;
-  min-height: 236px;
   display: flex;
   flex-direction: column;
+}
+
+@media (min-width: 1180px) {
+  .mao-cluster-pane {
+    min-height: 236px;
+  }
 }
 
 @keyframes mao-pane-fade {
@@ -2046,7 +3607,7 @@
   flex-direction: column;
   border: 1px solid rgba(0, 0, 0, 0.06);
   border-radius: 22px;
-  background: var(--surface-elev, #eaecf0);
+  background: rgba(234, 236, 240, 0.54);
   padding: clamp(16px, 2vw, 24px);
   margin-bottom: 8px;
   box-shadow: none;
@@ -2056,7 +3617,7 @@
 }
 
 :root[data-appearance="dark"] .mao-cluster-card {
-  background: #121214;
+  background: rgba(18, 18, 20, 0.56);
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: 0 8px 32px -8px rgba(0, 0, 0, 0.6);
 }
@@ -2076,13 +3637,6 @@
   justify-content: space-between;
   gap: 12px;
   width: 100%;
-}
-
-.mao-section-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
 }
 
 .mao-section-title-wrap {
@@ -2106,103 +3660,120 @@
   line-height: 1.4;
 }
 
-.overview-card {
-  --metric-accent: var(--text-tertiary);
-  position: relative;
-  display: flex;
-  min-width: 0;
-  min-height: 112px;
-  flex-direction: column;
-  gap: 10px;
-  border: 1px solid var(--hairline);
-  border-radius: 16px;
-  background:
-    radial-gradient(120% 100% at 0% 0%,
-      color-mix(in srgb, var(--metric-accent) 6%, transparent) 0%,
-      transparent 52%),
-    linear-gradient(180deg,
-      color-mix(in srgb, var(--surface-elev-a) 96%, white 4%) 0%,
-      var(--surface-a) 100%);
-  padding: 14px 16px;
-}
-
-.overview-card[data-metric="online"] {
-  --metric-accent: var(--status-success);
-}
-
-.overview-card[data-metric="traffic"] {
-  --metric-accent: var(--traffic-up);
-}
-
-.overview-card[data-metric="bandwidth"] {
-  --metric-accent: var(--speed-high);
-}
-
-.overview-card[data-metric="uptime"] {
-  --metric-accent: var(--status-success);
-}
-
-.overview-card[data-metric="asset"] {
-  --metric-accent: var(--accent-500);
-}
-
-/* 暗色依靠表面色阶建立层级，不叠白色顶光或指标色氛围。 */
-:root[data-appearance="dark"] .overview-card {
-  background: var(--surface-a);
-}
-
-.overview-card-head {
-  display: flex;
-  min-width: 0;
+/* 概览小卡右上角烙印交互图标 (流量图表入口与资产入口) */
+.overview-card-action,
+.mao-stat-action {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.overview-card-label {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-tertiary);
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.overview-card-action {
-  display: grid;
-  width: 24px;
-  min-width: 24px;
-  height: 24px;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
   flex: 0 0 auto;
-  place-items: center;
-  border: 0;
+  padding: 0;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border-radius: 4px;
-  background: transparent;
-  color: var(--text-secondary);
-  box-shadow: none;
-  opacity: 0.82;
+  color: var(--text-muted);
+  text-decoration: none;
+  opacity: 0;
+  pointer-events: none;
   transition:
-    color 160ms ease,
-    opacity 160ms ease,
-    transform 160ms ease;
+    opacity 180ms ease,
+    color 150ms ease,
+    transform 150ms ease;
 }
 
-.overview-card-action:hover {
-  background: transparent;
+/* 仅在鼠标悬停或触控/键盘焦点在卡片上时显现 (烙印感) */
+.mao-stat-card .renewal-reminder {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease;
+}
+
+/* 桌面精密鼠标环境 (@media (hover: hover) and (pointer: fine))：
+   移开鼠标即刻优雅消隐；即便卡片曾被鼠标点击聚焦，也不赖在右上角；
+   若通过键盘 Tab 键将焦点导航至入口按钮本身 (:focus-visible)，仍清晰高亮。
+   触控/移动端设备：点击卡片通过 focus-within 呼出，或打开弹层常驻。 */
+@media (hover: hover) and (pointer: fine) {
+  .mao-stat-card:hover .renewal-reminder,
+  .mao-stat-card .renewal-reminder:focus-within,
+  .mao-stat-card.is-popover-open .renewal-reminder {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .mao-stat-card:hover .overview-card-action,
+  .mao-stat-card:hover .mao-stat-action,
+  .mao-stat-card .overview-card-action:focus-visible,
+  .mao-stat-card .mao-stat-action:focus-visible,
+  .mao-stat-card.is-popover-open .overview-card-action,
+  .mao-stat-card.is-popover-open .mao-stat-action {
+    opacity: 0.6;
+    pointer-events: auto;
+  }
+}
+
+@media not all and (hover: hover) and (pointer: fine) {
+  .mao-stat-card.is-active .renewal-reminder,
+  .mao-stat-card.is-popover-open .renewal-reminder {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .mao-stat-card.is-active .overview-card-action,
+  .mao-stat-card.is-active .mao-stat-action,
+  .mao-stat-card.is-popover-open .overview-card-action,
+  .mao-stat-card.is-popover-open .mao-stat-action {
+    opacity: 0.6;
+    pointer-events: auto;
+  }
+
+  /* 移动触控端扩大热区至 40px，手指随手一按就能稳稳点中 */
+  .overview-card-action,
+  .mao-stat-action {
+    position: relative;
+  }
+
+  .overview-card-action::before,
+  .mao-stat-action::before {
+    content: "";
+    position: absolute;
+    inset: -10px;
+    z-index: 1;
+  }
+}
+
+/* 鼠标直接悬停在图标本身时加深烙印质感并微动效 */
+.overview-card-action:hover,
+.mao-stat-action:hover {
+  opacity: 1 !important;
   color: var(--text-primary);
-  opacity: 1;
+  transform: scale(1.08);
 }
 
-.overview-card-action:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--text-secondary) 54%, transparent);
+.overview-card-action:focus-visible,
+.mao-stat-action:focus-visible {
+  opacity: 1 !important;
+  color: var(--text-primary);
+  outline: 2px solid color-mix(in srgb, var(--accent-500) 65%, transparent);
   outline-offset: 2px;
 }
 
-.overview-card-action:active {
-  transform: scale(0.94);
+.overview-card-action:active,
+.mao-stat-action:active {
+  transform: scale(0.92);
+}
+
+.mao-stat-card:focus {
+  outline: none;
+}
+
+.mao-stat-card:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent-500) 65%, transparent);
+  outline-offset: 2px;
 }
 
 /* 续费提醒复用资产入口，不另占首页内容流。平时只露一个轻量角标，弹层覆盖展开，
@@ -2227,6 +3798,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--status-error) 72%, white 28%);
   box-sizing: content-box;
+  pointer-events: none;
   animation: renewal-reminder-breathe 2.4s ease-in-out infinite;
 }
 
@@ -2237,6 +3809,7 @@
   border: 1px solid color-mix(in srgb, var(--status-error) 56%, transparent);
   border-radius: inherit;
   opacity: 0;
+  pointer-events: none;
   transform: scale(0.72);
   animation: renewal-reminder-ring 2.4s ease-out infinite;
 }
@@ -2282,15 +3855,14 @@
   z-index: 120;
   width: min(360px, calc(100vw - 32px));
   overflow: hidden;
-  border: 1px solid rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.85);
   border-radius: 16px;
-  background: rgba(244, 245, 247, 0.96);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
   box-shadow:
-    0 16px 40px -12px rgba(15, 23, 42, 0.15),
-    0 4px 12px -4px rgba(15, 23, 42, 0.06),
-    0 0 0 1px rgba(0, 0, 0, 0.03);
+    0 16px 40px -8px rgba(0, 0, 0, 0.12),
+    0 4px 12px -2px rgba(0, 0, 0, 0.04);
   color: var(--text-primary);
   transform-origin: top right;
   animation: shadcn-hover-card-in 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -2310,13 +3882,11 @@
 
 :root[data-appearance="dark"] .renewal-reminder-panel,
 :root[data-appearance="dark"] .shadcn-hover-card {
-  background: rgba(20, 20, 23, 0.94);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border-color: rgba(255, 255, 255, 0.06);
-  box-shadow:
-    0 20px 48px -12px rgba(0, 0, 0, 0.7),
-    0 0 0 1px rgba(255, 255, 255, 0.04);
+  background: rgba(20, 20, 24, 0.82);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 20px 48px -8px rgba(0, 0, 0, 0.7);
 }
 
 @keyframes shadcn-hover-card-in {
@@ -2377,24 +3947,47 @@
 
 .renewal-reminder-close {
   display: grid;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   flex: 0 0 auto;
   place-items: center;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-tertiary);
-  transition: background 160ms ease, color 160ms ease;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.75);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  color: var(--text-secondary);
+  cursor: pointer;
+  outline: none;
+  transition: all 160ms ease;
+}
+
+.renewal-reminder-close:focus,
+.renewal-reminder-close:focus-visible {
+  outline: none;
+}
+
+:root[data-appearance="dark"] .renewal-reminder-close {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  color: var(--text-secondary);
 }
 
 .renewal-reminder-close:hover {
-  background: rgba(0, 0, 0, 0.06);
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(0, 0, 0, 0.16);
   color: var(--text-primary);
+  transform: scale(1.05);
 }
 
 :root[data-appearance="dark"] .renewal-reminder-close:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: var(--text-primary);
+}
+
+.renewal-reminder-close:active {
+  transform: scale(0.95);
 }
 
 .renewal-reminder-list {
@@ -2412,17 +4005,17 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 12px;
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.78);
   padding: 11px 13px;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.03);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
 }
 
 :root[data-appearance="dark"] .renewal-reminder-row {
-  background: #161618;
-  border-color: rgba(255, 255, 255, 0.06);
-  box-shadow: none;
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 }
 
 .renewal-reminder-row-main {
@@ -2489,14 +4082,14 @@
   align-items: center;
   justify-content: flex-end;
   gap: 7px;
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
-  background: rgba(0, 0, 0, 0.02);
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
+  background: rgba(255, 255, 255, 0.45);
   padding: 10px 14px 12px;
 }
 
 :root[data-appearance="dark"] .renewal-reminder-actions {
-  border-top-color: rgba(255, 255, 255, 0.06);
-  background: rgba(255, 255, 255, 0.02);
+  border-top-color: rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.2);
 }
 
 .renewal-reminder-actions a,
@@ -2527,15 +4120,15 @@
   align-items: stretch;
   border: 1px solid rgba(0, 0, 0, 0.1);
   border-radius: 9px;
-  background: #ffffff;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04);
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
   overflow: hidden;
 }
 
 :root[data-appearance="dark"] .renewal-reminder-btn-group {
-  background: #1c1c1f;
-  border-color: rgba(255, 255, 255, 0.1);
-  box-shadow: none;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
 .renewal-reminder-later,
@@ -2594,18 +4187,14 @@
   color: var(--text-primary);
 }
 
-@media (max-width: 520px) {
+/* 移动端/触控屏幕（<=768px 或非精细鼠标）：禁用大浮层弹出，点击直达 /assets 资产详情页 */
+@media (max-width: 768px), not all and (hover: hover) and (pointer: fine) {
   .renewal-reminder-panel {
-    position: fixed;
-    top: auto;
-    right: 12px;
-    bottom: 12px;
-    left: 12px;
-    width: auto;
-    max-height: min(72vh, 620px);
-    border-radius: 18px;
+    display: none !important;
   }
+}
 
+@media (max-width: 520px) {
   .renewal-reminder-actions {
     flex-wrap: wrap;
   }
@@ -2633,113 +4222,6 @@
     opacity: 1;
     transform: none;
   }
-}
-
-.overview-card-main {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.overview-card-value {
-  display: flex;
-  min-width: 0;
-  align-items: baseline;
-  gap: 4px;
-  color: var(--text-primary);
-  font-size: 28px;
-  font-weight: 760;
-  line-height: 1;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.overview-card-unit {
-  color: var(--text-tertiary);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0;
-}
-
-/* 在线数量是首卡的辅助状态，略小于流量、带宽等核心指标。 */
-.overview-card[data-metric="online"] .overview-card-value {
-  font-size: 24px;
-}
-
-.overview-card[data-metric="online"] .overview-card-unit {
-  font-size: 12px;
-}
-
-.overview-card-sub {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 560;
-  line-height: 1.2;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-variant-numeric: tabular-nums;
-}
-
-.overview-card-sub-compact {
-  display: none;
-}
-
-.overview-card-footer {
-  display: flex;
-  min-width: 0;
-  margin-top: auto;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-/* 底部小字说明(如资产卡的「实时汇率计算」)。 */
-.overview-card-caption {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-tertiary);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1.2;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.overview-card-rating {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 48%;
-  overflow: hidden;
-  font-size: 12px;
-  font-weight: 720;
-  line-height: 1.2;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-variant-numeric: tabular-nums;
-}
-
-.overview-card-rating[data-rating-level="0"] {
-  color: color-mix(in srgb, var(--status-success) 72%, var(--text-secondary));
-}
-
-.overview-card-rating[data-rating-level="1"] {
-  color: var(--accent-500);
-}
-
-.overview-card-rating[data-rating-level="2"] {
-  color: var(--progress-memory);
-}
-
-.overview-card-rating[data-rating-level="3"] {
-  color: color-mix(in srgb, #f5b84b 82%, var(--text-primary));
 }
 
 /* 带宽评级徽章变体：格式与集群状态 .mao-status-pill 保持一致 */
@@ -2871,87 +4353,6 @@
   animation-name: bandwidth-pulse-eva-3;
 }
 
-/* 赛博朋克 2077：带宽评级徽章专属配色（斯安威斯坦冷青 -> 霓虹亮黄 -> 义眼超频品红 -> 义体过载绯红） */
-.mao-progress-container[data-palette="cyberpunk"] .overview-card-rating.is-bandwidth-badge[data-rating-level="0"] {
-  --badge-color: #0891b2;
-  --badge-glow: rgba(8, 145, 178, 0.45);
-  color: #0891b2;
-  border-color: color-mix(in srgb, #0891b2 35%, transparent);
-  background: color-mix(in srgb, #0891b2 10%, transparent);
-}
-
-:root[data-appearance="dark"] .mao-progress-container[data-palette="cyberpunk"] .overview-card-rating.is-bandwidth-badge[data-rating-level="0"] {
-  --badge-color: #00f0ff;
-  --badge-glow: rgba(0, 240, 255, 0.7);
-  color: #67e8f9;
-  border-color: color-mix(in srgb, #00f0ff 40%, transparent);
-  background: color-mix(in srgb, #00f0ff 16%, transparent);
-}
-
-.mao-progress-container[data-palette="cyberpunk"] .overview-card-rating.is-bandwidth-badge[data-rating-level="1"] {
-  --badge-color: #ca8a04;
-  --badge-glow: rgba(202, 138, 4, 0.45);
-  color: #ca8a04;
-  border-color: color-mix(in srgb, #ca8a04 35%, transparent);
-  background: color-mix(in srgb, #ca8a04 10%, transparent);
-}
-
-:root[data-appearance="dark"] .mao-progress-container[data-palette="cyberpunk"] .overview-card-rating.is-bandwidth-badge[data-rating-level="1"] {
-  --badge-color: #fcee0a;
-  --badge-glow: rgba(252, 238, 10, 0.7);
-  color: #fcee0a;
-  border-color: color-mix(in srgb, #fcee0a 40%, transparent);
-  background: color-mix(in srgb, #fcee0a 16%, transparent);
-}
-
-.mao-progress-container[data-palette="cyberpunk"] .overview-card-rating.is-bandwidth-badge[data-rating-level="2"] {
-  --badge-color: #e11d48;
-  --badge-glow: rgba(225, 29, 72, 0.45);
-  color: #e11d48;
-  border-color: color-mix(in srgb, #e11d48 35%, transparent);
-  background: color-mix(in srgb, #e11d48 10%, transparent);
-}
-
-:root[data-appearance="dark"] .mao-progress-container[data-palette="cyberpunk"] .overview-card-rating.is-bandwidth-badge[data-rating-level="2"] {
-  --badge-color: #ff007f;
-  --badge-glow: rgba(255, 0, 127, 0.75);
-  color: #ff007f;
-  border-color: color-mix(in srgb, #ff007f 40%, transparent);
-  background: color-mix(in srgb, #ff007f 16%, transparent);
-}
-
-.mao-progress-container[data-palette="cyberpunk"] .overview-card-rating.is-bandwidth-badge[data-rating-level="3"] {
-  --badge-color: #be123c;
-  --badge-glow: rgba(190, 18, 60, 0.45);
-  color: #be123c;
-  border-color: color-mix(in srgb, #be123c 35%, transparent);
-  background: color-mix(in srgb, #be123c 10%, transparent);
-}
-
-:root[data-appearance="dark"] .mao-progress-container[data-palette="cyberpunk"] .overview-card-rating.is-bandwidth-badge[data-rating-level="3"] {
-  --badge-color: #ff0055;
-  --badge-glow: rgba(255, 0, 85, 0.8);
-  color: #ff0055;
-  border-color: color-mix(in srgb, #ff0055 42%, transparent);
-  background: color-mix(in srgb, #ff0055 18%, transparent);
-}
-
-.mao-progress-container[data-palette="cyberpunk"] .overview-card-rating.is-bandwidth-badge[data-rating-level="0"] .mao-status-dot {
-  animation-name: bandwidth-pulse-cp-0;
-}
-
-.mao-progress-container[data-palette="cyberpunk"] .overview-card-rating.is-bandwidth-badge[data-rating-level="1"] .mao-status-dot {
-  animation-name: bandwidth-pulse-cp-1;
-}
-
-.mao-progress-container[data-palette="cyberpunk"] .overview-card-rating.is-bandwidth-badge[data-rating-level="2"] .mao-status-dot {
-  animation-name: bandwidth-pulse-cp-2;
-}
-
-.mao-progress-container[data-palette="cyberpunk"] .overview-card-rating.is-bandwidth-badge[data-rating-level="3"] .mao-status-dot {
-  animation-name: bandwidth-pulse-cp-3;
-}
-
 /* 命运石之门：带宽评级徽章专属配色（冷阴极休眠灰 -> 初级辉光琥珀 -> 高能炽热电离金 -> 超频赤红） */
 .mao-progress-container[data-palette="divergence"] .overview-card-rating.is-bandwidth-badge[data-rating-level="0"] {
   --badge-color: #78716c;
@@ -3031,6 +4432,36 @@
 
 .mao-progress-container[data-palette="divergence"] .overview-card-rating.is-bandwidth-badge[data-rating-level="3"] .mao-status-dot {
   animation-name: bandwidth-pulse-div-3;
+}
+
+/* 云雾抹茶：带宽评级徽章统一采用 LIGHT 等级标准抹茶配色（全阶梯统一风格） */
+[data-palette="aurora"] .overview-card-rating.is-bandwidth-badge,
+[data-palette="aurora"] .overview-card-rating.is-bandwidth-badge[data-rating-level],
+.mao-progress-container[data-palette="aurora"] .overview-card-rating.is-bandwidth-badge,
+.mao-progress-container[data-palette="aurora"] .overview-card-rating.is-bandwidth-badge[data-rating-level] {
+  --badge-color: #58a021;
+  --badge-glow: rgba(88, 160, 33, 0.45);
+  color: #58a021;
+  border-color: color-mix(in srgb, #58a021 38%, transparent);
+  background: color-mix(in srgb, #58a021 14%, transparent);
+}
+
+:root[data-appearance="dark"] [data-palette="aurora"] .overview-card-rating.is-bandwidth-badge,
+:root[data-appearance="dark"] [data-palette="aurora"] .overview-card-rating.is-bandwidth-badge[data-rating-level],
+:root[data-appearance="dark"] .mao-progress-container[data-palette="aurora"] .overview-card-rating.is-bandwidth-badge,
+:root[data-appearance="dark"] .mao-progress-container[data-palette="aurora"] .overview-card-rating.is-bandwidth-badge[data-rating-level] {
+  --badge-color: #82dd2d;
+  --badge-glow: rgba(130, 221, 45, 0.55);
+  color: #82dd2d;
+  border-color: color-mix(in srgb, #82dd2d 38%, transparent);
+  background: color-mix(in srgb, #82dd2d 16%, transparent);
+}
+
+[data-palette="aurora"] .overview-card-rating.is-bandwidth-badge .mao-status-dot,
+[data-palette="aurora"] .overview-card-rating.is-bandwidth-badge[data-rating-level] .mao-status-dot,
+.mao-progress-container[data-palette="aurora"] .overview-card-rating.is-bandwidth-badge .mao-status-dot,
+.mao-progress-container[data-palette="aurora"] .overview-card-rating.is-bandwidth-badge[data-rating-level] .mao-status-dot {
+  animation-name: bandwidth-pulse-aurora;
 }
 
 /* 指示圆点呼吸闪烁效果：位置绝对钉死在左侧 9px 槽位，杜绝跟随评级文字长短发生水平位移与缩进抖动 */
@@ -3135,59 +4566,131 @@
 
 /* EVA 初号机：带宽指示灯专属同步脉冲 */
 @keyframes bandwidth-pulse-eva-0 {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 var(--badge-glow, rgba(124, 58, 237, 0.45)); }
-  50% { opacity: 0.35; box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(124, 58, 237, 0.45)); }
+
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 var(--badge-glow, rgba(124, 58, 237, 0.45));
+  }
+
+  50% {
+    opacity: 0.35;
+    box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(124, 58, 237, 0.45));
+  }
 }
 
 @keyframes bandwidth-pulse-eva-1 {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 var(--badge-glow, rgba(5, 150, 105, 0.45)); }
-  50% { opacity: 0.35; box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(5, 150, 105, 0.45)); }
+
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 var(--badge-glow, rgba(5, 150, 105, 0.45));
+  }
+
+  50% {
+    opacity: 0.35;
+    box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(5, 150, 105, 0.45));
+  }
 }
 
 @keyframes bandwidth-pulse-eva-2 {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 var(--badge-glow, rgba(234, 88, 12, 0.45)); }
-  50% { opacity: 0.35; box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(234, 88, 12, 0.45)); }
+
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 var(--badge-glow, rgba(234, 88, 12, 0.45));
+  }
+
+  50% {
+    opacity: 0.35;
+    box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(234, 88, 12, 0.45));
+  }
 }
 
 @keyframes bandwidth-pulse-eva-3 {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 var(--badge-glow, rgba(220, 38, 38, 0.45)); }
-  50% { opacity: 0.35; box-shadow: 0 0 6px 2px var(--badge-glow, rgba(220, 38, 38, 0.45)); }
-}
 
-/* 赛博朋克 2077：带宽指示灯专属同步脉冲 */
-@keyframes bandwidth-pulse-cp-0 {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 var(--badge-glow, rgba(0, 240, 255, 0.5)); }
-  50% { opacity: 0.35; box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(0, 240, 255, 0.5)); }
-}
-@keyframes bandwidth-pulse-cp-1 {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 var(--badge-glow, rgba(252, 238, 10, 0.5)); }
-  50% { opacity: 0.35; box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(252, 238, 10, 0.5)); }
-}
-@keyframes bandwidth-pulse-cp-2 {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 var(--badge-glow, rgba(255, 0, 127, 0.55)); }
-  50% { opacity: 0.35; box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(255, 0, 127, 0.55)); }
-}
-@keyframes bandwidth-pulse-cp-3 {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 var(--badge-glow, rgba(255, 0, 85, 0.6)); }
-  50% { opacity: 0.35; box-shadow: 0 0 6px 2px var(--badge-glow, rgba(255, 0, 85, 0.6)); }
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 var(--badge-glow, rgba(220, 38, 38, 0.45));
+  }
+
+  50% {
+    opacity: 0.35;
+    box-shadow: 0 0 6px 2px var(--badge-glow, rgba(220, 38, 38, 0.45));
+  }
 }
 
 /* 命运石之门：带宽指示灯专属同步脉冲 */
 @keyframes bandwidth-pulse-div-0 {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 var(--badge-glow, rgba(168, 162, 158, 0.45)); }
-  50% { opacity: 0.35; box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(168, 162, 158, 0.45)); }
+
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 var(--badge-glow, rgba(168, 162, 158, 0.45));
+  }
+
+  50% {
+    opacity: 0.35;
+    box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(168, 162, 158, 0.45));
+  }
 }
+
 @keyframes bandwidth-pulse-div-1 {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 var(--badge-glow, rgba(255, 119, 0, 0.5)); }
-  50% { opacity: 0.35; box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(255, 119, 0, 0.5)); }
+
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 var(--badge-glow, rgba(255, 119, 0, 0.5));
+  }
+
+  50% {
+    opacity: 0.35;
+    box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(255, 119, 0, 0.5));
+  }
 }
+
 @keyframes bandwidth-pulse-div-2 {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 var(--badge-glow, rgba(250, 204, 21, 0.5)); }
-  50% { opacity: 0.35; box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(250, 204, 21, 0.5)); }
+
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 var(--badge-glow, rgba(250, 204, 21, 0.5));
+  }
+
+  50% {
+    opacity: 0.35;
+    box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(250, 204, 21, 0.5));
+  }
 }
+
 @keyframes bandwidth-pulse-div-3 {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 var(--badge-glow, rgba(244, 63, 94, 0.6)); }
-  50% { opacity: 0.35; box-shadow: 0 0 6px 2px var(--badge-glow, rgba(244, 63, 94, 0.6)); }
+
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 var(--badge-glow, rgba(244, 63, 94, 0.6));
+  }
+
+  50% {
+    opacity: 0.35;
+    box-shadow: 0 0 6px 2px var(--badge-glow, rgba(244, 63, 94, 0.6));
+  }
+}
+
+/* 云雾抹茶：带宽指示灯统一脉冲呼吸动画 */
+@keyframes bandwidth-pulse-aurora {
+
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 var(--badge-glow, rgba(130, 221, 45, 0.5));
+  }
+
+  50% {
+    opacity: 0.35;
+    box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(130, 221, 45, 0.5));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3196,60 +4699,6 @@
   }
 }
 
-/* 在线条:左绿=在线、右红=离线,中间中性轨道=未知。初始用中性而非红色,避免指标
-   到达前首帧闪红;随后绿/红从两端同时长入。准确的「12 / 14」就在其上方,所以这条
-   只作快速一瞥用。 */
-.overview-bar {
-  display: flex;
-  justify-content: space-between;
-  height: 6px;
-  width: 100%;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--progress-bg);
-}
-
-.overview-bar-online,
-.overview-bar-offline {
-  height: 100%;
-  transition: width 320ms ease;
-}
-
-.overview-bar-online {
-  background: var(--overview-online);
-}
-
-.overview-bar-offline {
-  background: var(--overview-offline);
-}
-
-/* 块状版(节点数 5–10):每台一格,规格与主题分段格(MetricBar 的 canvas 分段)
-   一致——10px 高、2px 间隙、2px 圆角、内阴影,读作有厚度的格子而非切条。颜色与
-   .overview-bar-online/offline 同源,保持同步;默认格为中性底色,只有真离线才变红,避免条状那种「首帧闪红」。 */
-.overview-blocks {
-  display: flex;
-  gap: 2px;
-  height: 10px;
-  width: 100%;
-}
-
-.overview-block {
-  flex: 1 1 0;
-  min-width: 0;
-  height: 100%;
-  border-radius: 2px;
-  background: var(--progress-bg);
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.18);
-  transition: background 320ms ease;
-}
-
-.overview-block.is-online {
-  background: var(--overview-online);
-}
-
-.overview-block.is-offline {
-  background: var(--overview-offline);
-}
 
 .home-group-tabs {
   display: inline-flex;
@@ -3314,53 +4763,6 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
-@media (max-width: 680px) {
-  .overview-card {
-    min-height: 100px;
-    border-radius: 14px;
-    padding: 12px 13px;
-    gap: 8px;
-  }
-
-  .overview-card-value {
-    font-size: 24px;
-  }
-
-  .overview-card[data-metric="online"] .overview-card-value {
-    font-size: 21px;
-  }
-
-  .overview-card[data-metric="online"] .overview-card-unit {
-    font-size: 11px;
-  }
-
-  .overview-card-footer {
-    gap: 6px;
-  }
-
-  .overview-card-sub {
-    font-size: 11px;
-    font-weight: 620;
-  }
-
-  .overview-card-sub-full {
-    display: none;
-  }
-
-  .overview-card-sub-compact {
-    display: inline;
-  }
-
-  .overview-card-rating {
-    flex: 0 0 auto;
-    max-width: 5.5em;
-    font-size: 11px;
-  }
-
-  .overview-card-caption {
-    font-size: 10px;
-  }
-}
 
 @media (max-width: 560px) {
   .home-group-tabs {
@@ -3376,72 +4778,146 @@
   }
 }
 
-/* 地区筛选栏：流式胶囊标签组，去除多余内层厚重大框 */
+/* 地区筛选栏：无壳极简单行循环流动视口（无外框无底色，仅保留两端自然羽化渐隐） */
 .home-region-bar {
-  margin-bottom: 8px;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  width: 100%;
 }
 
-.home-region-chips {
+.home-region-capsule {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px 0;
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+
+.home-region-capsule:active {
+  cursor: grabbing;
+}
+
+/* 溢出循环时视口限制与双端渐隐羽化遮罩 (Edge Fade Mask) */
+.home-region-capsule[data-looping="true"] {
+  max-width: min(100%, 540px);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, black 28px, black calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, black 28px, black calc(100% - 28px), transparent 100%);
+}
+
+@media (max-width: 640px) {
+  .home-region-capsule[data-looping="true"] {
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%);
+  }
+}
+
+/* 非循环模式（<=6个地区）：在宽屏自然展开完整胶囊不截断 */
+.home-region-capsule[data-looping="false"] {
+  max-width: 100%;
+  cursor: default;
+}
+
+/* 硬件加速无缝无限循环关键帧：通过合成器线程 (Compositor Thread) 完全独立于 JS 主线程运行 */
+@keyframes home-region-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+
+  100% {
+    transform: translate3d(-33.333333%, 0, 0);
+  }
+}
+
+.home-region-track {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 0;
+  padding: 2px 2px;
+  user-select: none;
+  -webkit-user-select: none;
+  will-change: transform;
+}
+
+.home-region-track.is-animated {
+  animation: home-region-marquee var(--marquee-duration, 20s) linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-region-track.is-animated {
+    animation: none !important;
+  }
+}
+
+.home-region-set {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
   gap: 6px;
+  padding-right: 6px;
+  flex-shrink: 0;
 }
 
 .home-region-chip {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 28px;
+  height: 28px;
   padding: 0 10px;
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 999px;
-  background: #ffffff;
+  background: var(--bg-card, #ffffff);
   color: var(--text-secondary);
   font-size: 11.5px;
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
-  transition: all 160ms ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  transition: transform 120ms ease, background 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+  user-select: none;
 }
 
 :root[data-appearance="dark"] .home-region-chip {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 .home-region-chip:hover {
   color: var(--text-primary);
-  background: #ffffff;
-  border-color: rgba(0, 0, 0, 0.14);
+  background: var(--bg-card, #ffffff);
+  border-color: rgba(0, 0, 0, 0.16);
+  transform: translateY(-0.5px);
 }
 
 :root[data-appearance="dark"] .home-region-chip:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.18);
   color: var(--text-primary);
 }
 
 .home-region-chip[data-active="true"] {
   background: color-mix(in srgb, var(--accent-500) 14%, #ffffff);
   color: var(--accent-500, #3b82f6);
-  border-color: color-mix(in srgb, var(--accent-500) 45%, transparent);
-  box-shadow: 0 0 10px -2px color-mix(in srgb, var(--accent-500) 25%, transparent);
+  border-color: color-mix(in srgb, var(--accent-500) 50%, transparent);
+  box-shadow: 0 0 10px -2px color-mix(in srgb, var(--accent-500) 28%, transparent);
   font-weight: 700;
+  transform: scale(1.02);
 }
 
 :root[data-appearance="dark"] .home-region-chip[data-active="true"] {
-  background: color-mix(in srgb, var(--accent-500) 22%, rgba(255, 255, 255, 0.06));
+  background: color-mix(in srgb, var(--accent-500) 24%, rgba(255, 255, 255, 0.06));
   color: color-mix(in srgb, var(--accent-500) 90%, white);
-  border-color: color-mix(in srgb, var(--accent-500) 50%, transparent);
-  box-shadow: 0 0 12px -2px color-mix(in srgb, var(--accent-500) 35%, transparent);
+  border-color: color-mix(in srgb, var(--accent-500) 55%, transparent);
+  box-shadow: 0 0 12px -2px color-mix(in srgb, var(--accent-500) 38%, transparent);
 }
 
 .home-region-chip-code {
@@ -3498,6 +4974,10 @@
   align-items: center;
 }
 
+.home-controls-bar+.home-region-bar {
+  margin-top: -4px;
+}
+
 .home-sort {
   position: relative;
 }
@@ -3506,69 +4986,6 @@
   grid-column: -2 / -1;
   justify-self: end;
   align-self: center;
-}
-
-.home-sort-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 12px;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  border-radius: 10px;
-  background: #ffffff;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
-  transition: all 160ms ease;
-}
-
-:root[data-appearance="dark"] .home-sort-trigger {
-  background: color-mix(in srgb, var(--surface) 60%, var(--surface-elev) 40%);
-  border-color: rgba(255, 255, 255, 0.08);
-}
-
-.home-sort-trigger:hover,
-.home-sort-trigger[aria-expanded="true"] {
-  background: #ffffff;
-  color: var(--text-primary);
-  border-color: rgba(0, 0, 0, 0.14);
-}
-
-:root[data-appearance="dark"] .home-sort-trigger:hover,
-:root[data-appearance="dark"] .home-sort-trigger[aria-expanded="true"] {
-  background: var(--surface-elev);
-  color: var(--text-primary);
-  border-color: color-mix(in srgb, var(--border-strong) 60%, transparent);
-}
-
-/* panel/item 骨架及 hover/激活态与实例切换器共享,见 surface.css 的弹出菜单组选择器;
-   这里只保留排序浮层的差异项。 */
-.home-sort-panel {
-  right: 0;
-  min-width: 180px;
-  /* 移动端不超出视口 */
-  max-width: min(260px, calc(100vw - 32px));
-}
-
-.home-sort-item {
-  gap: 8px;
-}
-
-.home-sort-item-label {
-  flex: 1 1 auto;
-}
-
-.home-sort-item svg {
-  display: block;
-  flex: none;
-}
-
-.home-sort-item[data-active="true"] svg {
-  color: var(--accent-500);
 }
 
 /* 移动端让分组与排序并排；分组可横向滚动，排序保持在右侧。 */
@@ -3639,40 +5056,6 @@
   margin-bottom: 14px;
 }
 
-.home-overview.is-dense .overview-card {
-  min-height: 0;
-  gap: 6px;
-  border-radius: 12px;
-  padding: 10px 13px;
-}
-
-.home-overview.is-dense .overview-card-label {
-  font-size: 10px;
-  letter-spacing: 0.1em;
-}
-
-.home-overview.is-dense .overview-card-value {
-  font-size: 21px;
-}
-
-.home-overview.is-dense .overview-card-unit {
-  font-size: 11px;
-}
-
-.home-overview.is-dense .overview-card[data-metric="online"] .overview-card-value {
-  font-size: 19px;
-}
-
-.home-overview.is-dense .overview-card[data-metric="online"] .overview-card-unit {
-  font-size: 10px;
-}
-
-.home-overview.is-dense .overview-card-action {
-  width: 22px;
-  min-width: 22px;
-  height: 22px;
-}
-
 @media (max-width: 480px) {
   .mao-hero-header {
     gap: 12px;
@@ -3696,7 +5079,7 @@
 .mao-pattern-editor {
   margin-top: 10px;
   padding: 11px 13px;
-  background: var(--bg-card);
+  background: var(--bg-card, #ffffff);
   border: 1px solid var(--hairline);
   border-radius: 10px;
 }
@@ -3713,7 +5096,7 @@
   font-weight: 500;
   padding: 3px 8px;
   border-radius: 6px;
-  background: var(--bg-card);
+  background: var(--bg-card, #ffffff);
   border: 1px solid var(--hairline);
   color: var(--text-secondary);
   cursor: pointer;
@@ -3747,7 +5130,7 @@
   position: relative;
   color: var(--text-secondary);
   border-color: var(--hairline);
-  background: var(--bg-card);
+  background: var(--bg-card, #ffffff);
 }
 
 .mao-pattern-action-btn.is-apply:hover:not(:disabled) {
@@ -3854,7 +5237,7 @@
   font-size: 10.5px;
   padding: 2px 7px;
   border-radius: 4px;
-  background: var(--bg-card);
+  background: var(--bg-card, #ffffff);
   border: 1px solid var(--hairline);
   color: var(--text-secondary);
   cursor: pointer;
@@ -3885,4 +5268,697 @@
   color: var(--accent-500, #f59e0b);
   border-color: var(--accent-500, #f59e0b);
   background: color-mix(in srgb, var(--accent-500, #f59e0b) 14%, transparent);
+}
+
+/* ==========================================================================
+   配色方案：云雾抹茶 (Mist Matcha)
+   ========================================================================== */
+[data-palette="aurora"],
+.mao-pattern-canvas[data-palette="aurora"] {
+  --matrix-boot-pixel-bg: #82dd2d;
+  --matrix-boot-pixel-border: #a6ec62;
+  --matrix-boot-pixel-shadow: 0 0 12px rgba(130, 221, 45, 0.85), 0 0 3px rgba(166, 236, 98, 0.95);
+  --matrix-boot-beam-glow: #82dd2d;
+  --matrix-boot-pulse-anim: sao-boot-pulse-emerald;
+
+  --matrix-boot-fx-channel-a: #82dd2d;
+  --matrix-boot-fx-channel-b: #a6ec62;
+  --matrix-boot-fx-glow-a: rgba(130, 221, 45, 0.92);
+  --matrix-boot-fx-glow-b: rgba(166, 236, 98, 0.92);
+  --matrix-boot-fx-flux: #82dd2d;
+  --matrix-boot-fx-flux-border: #a6ec62;
+  --matrix-boot-fx-flux-glow: rgba(130, 221, 45, 0.95);
+
+  /* 全部指标卡片统一为纯正的翡翠青柠绿 */
+  --metric-connections-color: #82dd2d;
+  --metric-cpu-color: #82dd2d;
+  --metric-ram-color: #82dd2d;
+  --metric-disk-color: #82dd2d;
+  --metric-traffic-color: #82dd2d;
+  --metric-uptime-color: #82dd2d;
+  --metric-asset-color: #82dd2d;
+  --metric-nodes-color: #82dd2d;
+  --metric-bandwidth-color: #82dd2d;
+  --metric-swap-color: #82dd2d;
+  --metric-process-color: #82dd2d;
+  --metric-cores-color: #82dd2d;
+  --loss-color-good: #82dd2d;
+  --loss-color-warning: #82dd2d;
+  --loss-color-error: #82dd2d;
+  --metric-loss-color: #82dd2d;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="aurora"] {
+  --metric-connections-color: #58a021;
+  --metric-cpu-color: #58a021;
+  --metric-ram-color: #58a021;
+  --metric-disk-color: #58a021;
+  --metric-traffic-color: #58a021;
+  --metric-uptime-color: #58a021;
+  --metric-asset-color: #58a021;
+  --metric-nodes-color: #58a021;
+  --metric-bandwidth-color: #58a021;
+  --metric-swap-color: #58a021;
+  --metric-process-color: #58a021;
+  --metric-cores-color: #58a021;
+  --loss-color-good: #58a021;
+  --loss-color-warning: #58a021;
+  --loss-color-error: #58a021;
+  --metric-loss-color: #58a021;
+}
+
+/* 机架方格矩阵（ClusterHeatmap）：全面参考 login-log 登录热力图色彩（深浅模式分别适配） */
+/* 浅色模式参考：color-mix(in srgb, #82dd2d 18%/38%/62%, #fbfcfc) 与 #58a021 */
+:root:not([data-appearance="dark"]) .mao-matrix-section[data-palette="aurora"] .mao-heatmap-cell.is-low-load:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit),
+:root:not([data-appearance="dark"]) .mao-matrix-section[data-palette="aurora"] .mao-legend-box.is-low-load {
+  background: #e5f6d7 !important;
+  border-color: rgba(130, 221, 45, 0.35) !important;
+  box-shadow: none !important;
+}
+
+:root:not([data-appearance="dark"]) .mao-matrix-section[data-palette="aurora"] .mao-heatmap-cell.is-medium-load:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit),
+:root:not([data-appearance="dark"]) .mao-matrix-section[data-palette="aurora"] .mao-legend-box.is-medium-load {
+  background: #b0e97c !important;
+  border-color: #82dd2d !important;
+  box-shadow: 0 0 6px rgba(130, 221, 45, 0.35) !important;
+}
+
+:root:not([data-appearance="dark"]) .mao-matrix-section[data-palette="aurora"] .mao-heatmap-cell.is-high-load:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit),
+:root:not([data-appearance="dark"]) .mao-matrix-section[data-palette="aurora"] .mao-legend-box.is-high-load {
+  background: #58a021 !important;
+  border-color: #438015 !important;
+  box-shadow: 0 0 8px rgba(88, 160, 33, 0.45) !important;
+}
+
+:root:not([data-appearance="dark"]) .mao-matrix-section[data-palette="aurora"] .mao-heatmap-cell.is-offline:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit) {
+  background: #dce5da repeating-linear-gradient(
+    135deg,
+    rgba(100, 125, 95, 0.22) 0,
+    rgba(100, 125, 95, 0.22) 1.5px,
+    transparent 1.5px,
+    transparent 4.5px
+  ) !important;
+  border: 1px solid rgba(120, 140, 115, 0.5) !important;
+  box-shadow: none !important;
+  animation: none !important;
+  opacity: 0.95 !important;
+}
+
+/* 深色模式参考：color-mix(in srgb, #82dd2d 18%/38%/62%, #1b1f21) 与 #9be35a (截图色：#2e4123, #426726, #5b9528, #8ccb52) */
+:root[data-appearance="dark"] .mao-matrix-section[data-palette="aurora"] .mao-heatmap-cell.is-low-load:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit),
+:root[data-appearance="dark"] .mao-matrix-section[data-palette="aurora"] .mao-legend-box.is-low-load {
+  background: #2e4123 !important;
+  border-color: rgba(130, 221, 45, 0.25) !important;
+  box-shadow: none !important;
+}
+
+:root[data-appearance="dark"] .mao-matrix-section[data-palette="aurora"] .mao-heatmap-cell.is-medium-load:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit),
+:root[data-appearance="dark"] .mao-matrix-section[data-palette="aurora"] .mao-legend-box.is-medium-load {
+  background: #5b9528 !important;
+  border-color: rgba(130, 221, 45, 0.6) !important;
+  box-shadow: 0 0 6px rgba(130, 221, 45, 0.35) !important;
+}
+
+:root[data-appearance="dark"] .mao-matrix-section[data-palette="aurora"] .mao-heatmap-cell.is-high-load:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit),
+:root[data-appearance="dark"] .mao-matrix-section[data-palette="aurora"] .mao-legend-box.is-high-load {
+  background: #89c852 !important;
+  border-color: #a6ec62 !important;
+  box-shadow: 0 0 10px rgba(137, 200, 82, 0.65), 0 0 2px #a6ec62 !important;
+}
+
+:root[data-appearance="dark"] .mao-matrix-section[data-palette="aurora"] .mao-heatmap-cell.is-offline:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit),
+.mao-matrix-section[data-palette="aurora"] .mao-heatmap-cell.is-offline:not(.is-sao-pixel):not(.is-sao-beam):not(.is-sao-bg):not(.is-sao-unlit) {
+  background: #1c251b repeating-linear-gradient(
+    135deg,
+    rgba(130, 221, 45, 0.16) 0,
+    rgba(130, 221, 45, 0.16) 1.5px,
+    transparent 1.5px,
+    transparent 4.5px
+  ) !important;
+  border: 1px solid rgba(110, 140, 105, 0.4) !important;
+  box-shadow: none !important;
+  animation: none !important;
+  opacity: 0.9 !important;
+}
+
+/* --------------------------------------------------------------------------
+   云雾抹茶：集群在线率分段进度条
+   -------------------------------------------------------------------------- */
+[data-palette="aurora"] .mao-node-block.is-online,
+[data-palette="aurora"] .mao-seamless-segment.is-online {
+  background: #82dd2d !important;
+}
+
+[data-palette="aurora"] .mao-node-block.is-offline,
+[data-palette="aurora"] .mao-seamless-segment.is-offline {
+  background: #1c251b repeating-linear-gradient(
+    135deg,
+    rgba(130, 221, 45, 0.2) 0,
+    rgba(130, 221, 45, 0.2) 1.5px,
+    transparent 1.5px,
+    transparent 4px
+  ) !important;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="aurora"] .mao-node-block.is-online,
+:root:not([data-appearance="dark"]) [data-palette="aurora"] .mao-seamless-segment.is-online {
+  background: #58a021 !important;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="aurora"] .mao-node-block.is-offline,
+:root:not([data-appearance="dark"]) [data-palette="aurora"] .mao-seamless-segment.is-offline {
+  background: #dce5da repeating-linear-gradient(
+    135deg,
+    rgba(100, 125, 95, 0.25) 0,
+    rgba(100, 125, 95, 0.25) 1.5px,
+    transparent 1.5px,
+    transparent 4px
+  ) !important;
+}
+
+/* --------------------------------------------------------------------------
+   云雾抹茶：实时带宽微图（双波浪曲线与粒子，上行 TX 与下行 RX 统一对齐翡绿基调）
+   -------------------------------------------------------------------------- */
+[data-palette="aurora"] {
+  --traffic-spark-tx: #82dd2d;
+}
+
+[data-palette="aurora"] .mao-spark-line-tx {
+  color: #82dd2d !important;
+  stroke: #82dd2d !important;
+}
+
+[data-palette="aurora"] .mao-spark-area-tx {
+  color: #82dd2d !important;
+  stroke: none !important;
+}
+
+[data-palette="aurora"] .mao-spark-line-rx {
+  color: #a6ec62 !important;
+  stroke: #a6ec62 !important;
+}
+
+[data-palette="aurora"] .mao-spark-area-rx {
+  color: #a6ec62 !important;
+  stroke: none !important;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="aurora"] {
+  --traffic-spark-tx: #58a021;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="aurora"] .mao-spark-line-tx {
+  color: #58a021 !important;
+  stroke: #58a021 !important;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="aurora"] .mao-spark-area-tx {
+  color: #58a021 !important;
+  stroke: none !important;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="aurora"] .mao-spark-line-rx {
+  color: #72c627 !important;
+  stroke: #72c627 !important;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="aurora"] .mao-spark-area-rx {
+  color: #72c627 !important;
+  stroke: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   云雾抹茶：活跃连接微图（同心雷达协议双环 TCP 与 UDP + 中心点）
+   -------------------------------------------------------------------------- */
+[data-palette="aurora"] .mao-conn-fill-tcp,
+[data-palette="aurora"] .mao-conn-fill-udp,
+[data-palette="aurora"] .mao-stat-card[data-metric="connections"] .mao-conn-fill-tcp,
+[data-palette="aurora"] .mao-stat-card[data-metric="connections"] .mao-conn-fill-udp {
+  color: #82dd2d !important;
+  stroke: #82dd2d !important;
+  opacity: 1 !important;
+}
+
+[data-palette="aurora"] .mao-conn-hub,
+[data-palette="aurora"] .mao-stat-card[data-metric="connections"] .mao-conn-hub {
+  fill: #82dd2d !important;
+  opacity: 0.95 !important;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="aurora"] .mao-conn-fill-tcp,
+:root:not([data-appearance="dark"]) [data-palette="aurora"] .mao-conn-fill-udp,
+:root:not([data-appearance="dark"]) [data-palette="aurora"] .mao-stat-card[data-metric="connections"] .mao-conn-fill-tcp,
+:root:not([data-appearance="dark"]) [data-palette="aurora"] .mao-stat-card[data-metric="connections"] .mao-conn-fill-udp {
+  color: #58a021 !important;
+  stroke: #58a021 !important;
+  opacity: 1 !important;
+}
+
+:root:not([data-appearance="dark"]) [data-palette="aurora"] .mao-conn-hub,
+:root:not([data-appearance="dark"]) [data-palette="aurora"] .mao-stat-card[data-metric="connections"] .mao-conn-hub {
+  fill: #58a021 !important;
+  opacity: 0.95 !important;
+}
+
+/* ==========================================================================
+   云雾抹茶 (aurora)：服务器集群板块 分类与地区标签微调
+   ========================================================================== */
+
+/* 1. 分类标签 (GroupTabs: 全部 / 生产 / 边缘 / 备份) */
+.mao-cluster-card[data-palette="aurora"] .home-group-tabs button:hover {
+  color: #4e7d22;
+  background: rgba(130, 221, 45, 0.08);
+}
+
+.mao-cluster-card[data-palette="aurora"] .home-group-tabs button[data-active="true"] {
+  background: #e8f7dc;
+  color: #386018;
+  box-shadow: 0 1px 3px rgba(88, 160, 33, 0.15), inset 0 0 0 1px rgba(130, 221, 45, 0.35);
+}
+
+:root[data-appearance="dark"] .mao-cluster-card[data-palette="aurora"] .home-group-tabs button:hover {
+  color: #a3f044;
+  background: rgba(130, 221, 45, 0.08);
+}
+
+:root[data-appearance="dark"] .mao-cluster-card[data-palette="aurora"] .home-group-tabs button[data-active="true"] {
+  background: rgba(130, 221, 45, 0.22);
+  color: #8be034;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(130, 221, 45, 0.38);
+}
+
+/* 2. 地区标签 (RegionTabs: HK / SG / JP / US / DE / AU) */
+.mao-cluster-card[data-palette="aurora"] .home-region-chip:hover {
+  border-color: rgba(130, 221, 45, 0.45);
+  color: #4e7d22;
+  background: rgba(130, 221, 45, 0.05);
+}
+
+.mao-cluster-card[data-palette="aurora"] .home-region-chip[data-active="true"] {
+  background: #e8f7dc;
+  color: #386018;
+  border-color: rgba(130, 221, 45, 0.6);
+  box-shadow: 0 0 10px -1px rgba(130, 221, 45, 0.35);
+}
+
+.mao-cluster-card[data-palette="aurora"] .home-region-chip[data-active="true"] .home-region-chip-count {
+  background: rgba(130, 221, 45, 0.22);
+  color: #386018;
+}
+
+:root[data-appearance="dark"] .mao-cluster-card[data-palette="aurora"] .home-region-chip:hover {
+  border-color: rgba(130, 221, 45, 0.45);
+  color: #8be034;
+  background: rgba(130, 221, 45, 0.09);
+}
+
+:root[data-appearance="dark"] .mao-cluster-card[data-palette="aurora"] .home-region-chip[data-active="true"] {
+  background: rgba(130, 221, 45, 0.2);
+  color: #8be034;
+  border-color: rgba(130, 221, 45, 0.55);
+  box-shadow: 0 0 12px -2px rgba(130, 221, 45, 0.45);
+}
+
+:root[data-appearance="dark"] .mao-cluster-card[data-palette="aurora"] .home-region-chip[data-active="true"] .home-region-chip-count {
+  background: rgba(130, 221, 45, 0.3);
+  color: #b9ff66;
+}
+
+/* ==========================================================================
+   命运石之门 (divergence)：服务器集群板块 分类与地区标签
+   ========================================================================== */
+
+/* 1. 分类标签 (GroupTabs: 全部 / 生产 / 计算 / 存储 / 网关 / 备份) */
+.mao-cluster-card[data-palette="divergence"] .home-group-tabs button:hover {
+  color: #c2410c;
+  background: rgba(255, 119, 0, 0.08);
+}
+
+.mao-cluster-card[data-palette="divergence"] .home-group-tabs button[data-active="true"] {
+  background: #ffedd5;
+  color: #9a3412;
+  box-shadow: 0 1px 3px rgba(234, 88, 12, 0.15), inset 0 0 0 1px rgba(255, 119, 0, 0.35);
+}
+
+:root[data-appearance="dark"] .mao-cluster-card[data-palette="divergence"] .home-group-tabs button:hover {
+  color: #ffa347;
+  background: rgba(255, 119, 0, 0.08);
+}
+
+:root[data-appearance="dark"] .mao-cluster-card[data-palette="divergence"] .home-group-tabs button[data-active="true"] {
+  background: rgba(255, 119, 0, 0.22);
+  color: #ff9933;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(255, 119, 0, 0.38);
+}
+
+/* 2. 地区标签 (RegionTabs: HK / SG / JP / US / DE / AU) */
+.mao-cluster-card[data-palette="divergence"] .home-region-chip:hover {
+  border-color: rgba(255, 119, 0, 0.45);
+  color: #c2410c;
+  background: rgba(255, 119, 0, 0.05);
+}
+
+.mao-cluster-card[data-palette="divergence"] .home-region-chip[data-active="true"] {
+  background: #ffedd5;
+  color: #9a3412;
+  border-color: rgba(255, 119, 0, 0.6);
+  box-shadow: 0 0 10px -1px rgba(255, 119, 0, 0.35);
+}
+
+.mao-cluster-card[data-palette="divergence"] .home-region-chip[data-active="true"] .home-region-chip-count {
+  background: rgba(255, 119, 0, 0.2);
+  color: #9a3412;
+}
+
+:root[data-appearance="dark"] .mao-cluster-card[data-palette="divergence"] .home-region-chip:hover {
+  border-color: rgba(255, 119, 0, 0.45);
+  color: #ff9933;
+  background: rgba(255, 119, 0, 0.09);
+}
+
+:root[data-appearance="dark"] .mao-cluster-card[data-palette="divergence"] .home-region-chip[data-active="true"] {
+  background: rgba(255, 119, 0, 0.2);
+  color: #ff9933;
+  border-color: rgba(255, 119, 0, 0.55);
+  box-shadow: 0 0 12px -2px rgba(255, 119, 0, 0.45);
+}
+
+:root[data-appearance="dark"] .mao-cluster-card[data-palette="divergence"] .home-region-chip[data-active="true"] .home-region-chip-count {
+  background: rgba(255, 119, 0, 0.3);
+  color: #ffd099;
+}
+
+/* ==========================================================================
+   HomeSortModal 服务器排序模态弹窗
+   ========================================================================== */
+.home-sort-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  padding: 16px;
+  animation: home-sort-fade-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes home-sort-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.home-sort-modal {
+  width: 100%;
+  max-width: 480px;
+  background: var(--surface-card, #ffffff);
+  border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.1));
+  border-radius: 20px;
+  box-shadow: 0 20px 48px -12px rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: home-sort-scale-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root[data-appearance="dark"] .home-sort-modal {
+  background: #18181b;
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 24px 64px -12px rgba(0, 0, 0, 0.7);
+}
+
+@keyframes home-sort-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.home-sort-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.06));
+}
+
+:root[data-appearance="dark"] .home-sort-modal-header {
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+
+.home-sort-modal-header-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--theme-accent-surface);
+  color: var(--theme-accent);
+}
+
+.home-sort-modal-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.home-sort-modal-subtitle {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text-tertiary);
+  line-height: 1.35;
+}
+
+.home-sort-modal-close {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.home-sort-modal-close:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--text-primary);
+}
+
+:root[data-appearance="dark"] .home-sort-modal-close:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.home-sort-modal-body {
+  padding: 14px 16px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.home-sort-modal-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.home-sort-option-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.06));
+  background: var(--surface-elev, rgba(0, 0, 0, 0.02));
+  cursor: pointer;
+  transition: all 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
+}
+
+:root[data-appearance="dark"] .home-sort-option-card {
+  border-color: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.home-sort-option-card:hover {
+  border-color: rgba(0, 0, 0, 0.14);
+  background: rgba(0, 0, 0, 0.04);
+}
+
+:root[data-appearance="dark"] .home-sort-option-card:hover {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.home-sort-option-card.is-active {
+  border-color: var(--theme-accent);
+  background: var(--theme-accent-surface);
+  box-shadow: 0 0 0 1px var(--theme-accent);
+}
+
+.home-sort-option-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.home-sort-option-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+:root[data-appearance="dark"] .home-sort-option-icon {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.home-sort-option-card.is-active .home-sort-option-icon {
+  background: var(--theme-accent);
+  color: var(--theme-accent-contrast);
+}
+
+.home-sort-option-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.home-sort-option-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.home-sort-option-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.home-sort-option-badge {
+  font-size: 10px;
+  font-weight: 650;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--theme-accent-surface);
+  color: var(--theme-accent-text);
+}
+
+.home-sort-option-desc {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home-sort-option-right {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: 10px;
+}
+
+.home-sort-option-hint {
+  font-size: 11px;
+  color: var(--text-muted, #a1a1aa);
+}
+
+.home-sort-direction-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 650;
+  background: var(--surface-card, #ffffff);
+  border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.12));
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+:root[data-appearance="dark"] .home-sort-direction-pill {
+  background: #27272a;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.home-sort-direction-pill:hover {
+  border-color: var(--theme-accent);
+  color: var(--theme-accent);
+}
+
+.home-sort-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.06));
+  background: var(--surface-elev, rgba(0, 0, 0, 0.015));
+}
+
+:root[data-appearance="dark"] .home-sort-modal-footer {
+  border-top-color: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.home-sort-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 6px;
+  transition: color 150ms ease;
+}
+
+.home-sort-reset-btn:hover {
+  color: var(--text-primary);
+}
+
+.home-sort-confirm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 18px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--theme-accent);
+  color: var(--theme-accent-contrast);
+  border: none;
+  cursor: pointer;
+  transition: filter 150ms ease, transform 120ms ease;
+}
+
+.home-sort-confirm-btn:hover {
+  filter: brightness(1.08);
+}
+
+.home-sort-confirm-btn:active {
+  transform: scale(0.97);
 }

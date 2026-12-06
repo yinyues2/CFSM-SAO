@@ -37,14 +37,16 @@ export function resetPingHistoryBackfill(): void {
   lastBackfillAt.clear();
 }
 
-/** 纯函数：从节点列表里挑出该补历史的那些（供测试与 hook 共用）。 */
+/** 纯函数：从节点列表里挑出该补历史的那些（去重，供测试与 hook 共用）。 */
 export function selectStaleBackfillUuids(
   uuids: readonly string[],
   now = Date.now(),
 ): string[] {
   const out: string[] = [];
+  const seen = new Set<string>();
   for (const uuid of uuids) {
-    if (!uuid) continue;
+    if (!uuid || seen.has(uuid)) continue;
+    seen.add(uuid);
     const last = lastBackfillAt.get(uuid);
     // 没记录过 = 这一轮该补；记录过就看是否超过 TTL。
     if (last != null && now - last < BACKFILL_TTL_MS) continue;
@@ -77,13 +79,23 @@ export function usePingHistoryBackfill(uuids: readonly string[]): void {
 
   useEffect(() => {
     if (!key) return;
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
     const stale = selectStaleBackfillUuids(key.split(","));
     if (stale.length === 0) return;
 
     let cancelled = false;
+    let gapTimer: ReturnType<typeof setTimeout> | undefined;
+    let releaseGap: (() => void) | null = null;
+
     void (async () => {
-      for (const uuid of stale) {
-        if (cancelled) return;
+      for (let index = 0; index < stale.length; index += 1) {
+        if (
+          cancelled ||
+          (typeof document !== "undefined" && document.visibilityState === "hidden")
+        ) {
+          return;
+        }
+        const uuid = stale[index]!;
         // 先记时间再请求：失败也不要立刻重试，下一轮扫描再说。
         markPingBackfillDone(uuid);
         try {
@@ -91,12 +103,29 @@ export function usePingHistoryBackfill(uuids: readonly string[]): void {
         } catch {
           // 私有面板未登录、节点已删、网络抖动：静默跳过，条子退回窗口+本地累积。
         }
-        await new Promise((resolve) => setTimeout(resolve, BACKFILL_GAP_MS));
+        if (cancelled || index === stale.length - 1) return;
+        await new Promise<void>((resolve) => {
+          releaseGap = resolve;
+          gapTimer = setTimeout(() => {
+            gapTimer = undefined;
+            releaseGap = null;
+            resolve();
+          }, BACKFILL_GAP_MS);
+        });
       }
     })();
 
     return () => {
       cancelled = true;
+      if (gapTimer !== undefined) {
+        clearTimeout(gapTimer);
+        gapTimer = undefined;
+      }
+      if (releaseGap) {
+        const done = releaseGap;
+        releaseGap = null;
+        done();
+      }
     };
   }, [key, tick]);
 }

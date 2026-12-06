@@ -1,22 +1,16 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { Link } from "react-router-dom";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   Check,
-  CircleDollarSign,
-  Cpu,
-  HardDrive,
-  Layers,
-  Network,
   Pencil,
   Server,
   Sparkles,
-  Timer,
   X,
 } from "lucide-react";
 import { Flag } from "@/components/ui/Flag";
-import { StatMetricIcon } from "../ui/StatMetricIcon";
+import { TiltedCard } from "@/components/ui/TiltedCard";
+import { OverviewStatCard } from "./OverviewStatCard";
 import { DraggableCostBall } from "@/components/node/DraggableCostBall";
 import { ClusterHeatmap } from "./ClusterHeatmap";
 import { useAuth } from "@/hooks/useAuth";
@@ -27,15 +21,16 @@ import {
   useNodeOnlineSummaries,
   useNodeStoreStatus,
 } from "@/hooks/useNode";
-import { useHomepagePingOverview } from "@/hooks/usePingOverview";
+import { useHomepagePingOverview, useAllPingOverview } from "@/hooks/usePingOverview";
 import { usePingHistoryBackfill } from "@/hooks/usePingHistoryBackfill";
+import { calculateCarrierLoss, type CarrierLossSummary } from "@/utils/carrierLoss";
+import { isHomepageMultiPingConfigured } from "@/utils/pingTasks";
 import { usePublicConfig } from "@/hooks/usePublicConfig";
 import { useThemeSettings } from "@/hooks/useThemeSettings";
 import { useViewMode } from "@/hooks/useViewMode";
 import { usePriceVisibility } from "@/hooks/usePriceVisibility";
 import { getNodeMetricsSnapshot, type HomeNodeSummary } from "@/services/wsStore";
-import { formatBytes } from "@/utils/format";
-import { calculateCostSummary, getExchangeRates } from "@/utils/cost";
+import { calculateCostSummary, getExchangeRates, readCachedExchangeRates } from "@/utils/cost";
 import { useHiddenNodeUuids } from "@/hooks/useVisibleNodes";
 import {
   getHomeGroupLabel,
@@ -51,18 +46,22 @@ import { useHomeSort } from "@/hooks/useHomeSort";
 import { useHomeNodeOrder } from "@/hooks/useHomeNodeOrder";
 import { useHourlyClock } from "@/hooks/useClock";
 import { preloadAssetsPage } from "@/services/assetsPageLoader";
-import { HomeSortControl } from "./HomeSortControl";
 import {
   getOverviewRating,
-  type OverviewRating,
 } from "@/utils/overviewRating";
 import { CompactNodeCard } from "./CompactNodeCard";
 import { MiniNodeCard } from "./MiniNodeCard";
 import { NodeCard } from "./NodeCard";
 import { OverviewTrafficChart } from "./OverviewTrafficChart";
 import { NodeListView } from "./NodeListView";
-import { RenewalReminder } from "./RenewalReminder";
-import type { NodeViewMode, ClusterOverviewMode, MatrixColorTheme, MatrixBootEffect } from "@/utils/themeSettings";
+import {
+  normalizeOverviewCards,
+  type NodeViewMode,
+  type ClusterOverviewMode,
+  type MatrixColorTheme,
+  type MatrixBootEffect,
+} from "@/utils/themeSettings";
+import type { OverviewCardId, OverviewCardVisualMode, OverviewMicroVisualMode } from "@/types/cfsm";
 import { getRenewalReminders, type RenewalReminderSource } from "@/utils/renewalReminder";
 import { DiaTextReveal } from "@/components/ui/DiaTextReveal";
 
@@ -104,25 +103,12 @@ interface HomeOverview {
   totalUdpConn: number;
   maxUptimeSeconds: number;
   recentRebootNode: { name: string; seconds: number } | null;
-}
-
-function formatRebootAgo(seconds: number): { value: string; unit: string; fullText: string } {
-  if (!Number.isFinite(seconds) || seconds < 0) {
-    return { value: "—", unit: "", fullText: "—" };
-  }
-  if (seconds < 60) {
-    return { value: "刚刚", unit: "", fullText: "刚刚" };
-  }
-  const days = Math.floor(seconds / 86400);
-  if (days >= 1) {
-    return { value: String(days), unit: "天前", fullText: `${days}天前` };
-  }
-  const hours = Math.floor(seconds / 3600);
-  if (hours >= 1) {
-    return { value: String(hours), unit: "小时前", fullText: `${hours}小时前` };
-  }
-  const minutes = Math.max(1, Math.floor(seconds / 60));
-  return { value: String(minutes), unit: "分钟前", fullText: `${minutes}分钟前` };
+  totalSwapUsed: number;
+  totalSwapTotal: number;
+  swapPct: number;
+  totalProcesses: number;
+  totalCores: number;
+  carrierLoss?: CarrierLossSummary | null;
 }
 
 function HomeBrand({ siteName }: { siteName: string }) {
@@ -217,8 +203,6 @@ function HomeOverviewCards({
   showOverviewRatings,
   showBandwidthRating,
   bandwidthRatingLabels,
-  showAssetRating,
-  assetRatingLabels,
   showDetailButton,
   showAssetCard,
   renewalNodes,
@@ -227,12 +211,20 @@ function HomeOverviewCards({
   loggedIn,
   visibleNodes,
   nameByUuid,
-  clusterOverviewMode = "classic",
+  clusterOverviewMode = "nodes",
+  enableClusterFlip = true,
   matrixColorTheme = "default",
-  matrixMockFill = false,
+  matrixMockFill = true,
   matrixBootAnimation = true,
   matrixBootEffect = "laser-scan",
   matrixCustomPattern = null,
+  overviewCards,
+  overviewCardOrder,
+  overviewCardVisualMode = "visual",
+  overviewMicroVisualMode = "dynamic",
+  overviewStaticCards = [],
+  costCurrency = "CNY",
+  exchangeRates,
 }: {
   overview: HomeOverview;
   costSummary: { remainingCny: number; totalOriginalPriceCny?: number } | null;
@@ -241,8 +233,6 @@ function HomeOverviewCards({
   showOverviewRatings: boolean;
   showBandwidthRating: boolean;
   bandwidthRatingLabels: string;
-  showAssetRating: boolean;
-  assetRatingLabels: string;
   showDetailButton: boolean;
   showAssetCard: boolean;
   renewalNodes: RenewalReminderSource[];
@@ -251,14 +241,21 @@ function HomeOverviewCards({
   visibleNodes: HomeNodeSummary[];
   nameByUuid: Map<string, string>;
   clusterOverviewMode?: ClusterOverviewMode;
+  enableClusterFlip?: boolean;
   matrixColorTheme?: MatrixColorTheme;
   matrixMockFill?: boolean;
   matrixBootAnimation?: boolean;
   matrixBootEffect?: MatrixBootEffect;
   matrixCustomPattern?: number[] | null;
+  overviewCards?: OverviewCardId[];
+  overviewCardOrder?: OverviewCardId[];
+  overviewCardVisualMode?: OverviewCardVisualMode;
+  overviewMicroVisualMode?: OverviewMicroVisualMode;
+  overviewStaticCards?: OverviewCardId[];
+  costCurrency?: import("@/utils/cost").CostTargetCurrency;
+  exchangeRates?: Record<string, number>;
 }) {
   const queryClient = useQueryClient();
-  const [renewalPopoverOpen, setRenewalPopoverOpen] = useState(false);
   const [isEditingName, setIsEditingName] = useState(false);
   const [tempName, setTempName] = useState("");
   const handleStartEdit = () => {
@@ -279,33 +276,9 @@ function HomeOverviewCards({
     setIsEditingName(false);
   };
 
-  const totalConnections = overview.totalTcpConn + overview.totalUdpConn;
-  const [ramUsedValue, ramUsedUnit] = formatBytes(overview.totalRamUsed).split(" ");
-  const [diskUsedValue, diskUsedUnit] = formatBytes(overview.totalDiskUsed).split(" ");
-  const recentReboot = overview.recentRebootNode
-    ? {
-        name: overview.recentRebootNode.name,
-        ...formatRebootAgo(overview.recentRebootNode.seconds),
-      }
-    : null;
-
   const onlinePct =
     overview.totalNodes > 0 ? (overview.onlineNodes / overview.totalNodes) * 100 : 0;
   const { isPriceVisible } = usePriceVisibility();
-  const renderAssetValue = () => {
-    if (!isPriceVisible) return "保密";
-    if (!costSummary) return costLoading ? "计算中" : "—";
-    const totalOriginal = costSummary.totalOriginalPriceCny ?? 0;
-    if (totalOriginal > 0 || costSummary.remainingCny > 0) {
-      return (
-        <>
-          <span>¥{Math.round(costSummary.remainingCny).toLocaleString("zh-CN")}</span>
-          <em className="mao-stat-slash-total"> / ¥{Math.round(totalOriginal).toLocaleString("zh-CN")}</em>
-        </>
-      );
-    }
-    return "—";
-  };
 
   const bandwidthRating =
     showOverviewRatings && showBandwidthRating
@@ -315,22 +288,6 @@ function HomeOverviewCards({
         customLabels: bandwidthRatingLabels,
       })
       : null;
-
-  const assetRating =
-    isPriceVisible && showOverviewRatings && showAssetRating && costSummary
-      ? getOverviewRating({
-        kind: "asset",
-        value: costSummary.remainingCny,
-        customLabels: assetRatingLabels,
-      })
-      : null;
-
-  const renderRating = (rating: OverviewRating | null) =>
-    rating ? (
-      <span className="overview-card-rating" data-rating-level={rating.level} title={rating.label}>
-        {rating.label}
-      </span>
-    ) : null;
 
   const isAllHealthy = overview.offlineNodes === 0 && overview.totalNodes > 0;
   const renewalReminders = getRenewalReminders(renewalNodes, Date.now(), {
@@ -343,6 +300,204 @@ function HomeOverviewCards({
     overview.offlineNodes,
     renewalCount,
   );
+
+  const [touchActiveCardId, setTouchActiveCardId] = useState<OverviewCardId | null>(null);
+  const [isClusterFlipped, setIsClusterFlipped] = useState(false);
+
+  const isDefaultMatrix = clusterOverviewMode === "nodes";
+
+  // 趋势大盘面（Classic 模式：在线百分比、节点块/进度条、实时流量趋势图）
+  const renderClassicClusterFace = () => (
+    <div
+      className={`mao-progress-container${enableClusterFlip ? " is-flippable" : ""}`}
+      data-palette={matrixColorTheme || "default"}
+    >
+      <div className="mao-progress-head">
+        <div className="mao-progress-title-wrap">
+          <h3 className="mao-progress-title">
+            <Activity size={17} className="text-(--text-primary)" />
+            <span>集群状态</span>
+          </h3>
+          <p className="mao-progress-subtitle">
+            服务器在线率与实时网络吞吐
+          </p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap justify-end">
+          <span className={`mao-status-pill ${isAllHealthy ? "is-healthy" : "is-warning"}`}>
+            <span className="mao-status-dot" />
+            {isAllHealthy ? "状态健康" : overview.totalNodes === 0 ? "未连接" : `存在离线 (${overview.offlineNodes})`}
+          </span>
+          {bandwidthRating && (
+            <span
+              className="overview-card-rating is-bandwidth-badge"
+              data-rating-level={bandwidthRating.level}
+              title={`全站实时带宽评级: ${bandwidthRating.label}`}
+            >
+              <span className="mao-status-dot" />
+              {bandwidthRating.label}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* 进度模块 1：服务器在线状态 */}
+      <div className="mao-progress-section">
+        <div className="mao-progress-section-header">
+          <div className="flex items-baseline gap-1.5">
+            <span className="mao-progress-big-num">{onlinePct.toFixed(0)}%</span>
+            <span className="mao-progress-unit-label">在线率</span>
+          </div>
+          <div className="mao-progress-tag-box">
+            <span className="mao-progress-tag-label">离线服务器</span>
+            <span className="mao-progress-tag-val">{overview.offlineNodes} 台</span>
+          </div>
+        </div>
+        {/* 节点展示：达到 51 台时切换为纯无缝一体化进度条，少于 51 台时呈现经典胶囊块 */}
+        {overview.totalNodes >= 51 ? (
+          <div
+            className="mao-seamless-progress"
+            role="progressbar"
+            aria-valuenow={Math.round(onlinePct)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            title={`在线: ${overview.onlineNodes} 台 (${onlinePct.toFixed(1)}%) · 离线: ${overview.offlineNodes} 台`}
+          >
+            <div
+              className="mao-seamless-segment is-online"
+              style={{ width: `${onlinePct}%` }}
+            />
+            {overview.offlineNodes > 0 && (
+              <div
+                className="mao-seamless-segment is-offline"
+                style={{
+                  width: `${(overview.offlineNodes / overview.totalNodes) * 100}%`,
+                }}
+              />
+            )}
+          </div>
+        ) : (
+          <div className="mao-node-blocks" role="presentation">
+            {overview.totalNodes > 0 ? (
+              Array.from({ length: overview.totalNodes }, (_, i) => {
+                const isOnline = i < overview.onlineNodes;
+                const isOffline = i >= overview.totalNodes - overview.offlineNodes;
+                const statusClass = isOnline
+                  ? "is-online"
+                  : isOffline
+                    ? "is-offline"
+                    : "is-unknown";
+                return (
+                  <span
+                    key={i}
+                    className={`mao-node-block ${statusClass}`}
+                    title={`服务器 ${i + 1}: ${isOnline ? "在线" : isOffline ? "离线" : "未知"}`}
+                  />
+                );
+              })
+            ) : (
+              <span className="mao-node-block is-unknown" />
+            )}
+          </div>
+        )}
+        <div className="mao-progress-section-footer">
+          <span>在线 {overview.onlineNodes} 台</span>
+          <span>总计 {overview.totalNodes} 台</span>
+        </div>
+      </div>
+
+      {/* 进度模块 2：实时动态网络曲线图 */}
+      <OverviewTrafficChart
+        netUp={overview.netUp}
+        netDown={overview.netDown}
+      />
+    </div>
+  );
+
+  // 方格矩阵面（Matrix 模式：全节点机架全景热力方格与动态动效）
+  const renderMatrixClusterFace = () => (
+    <div
+      className={`mao-progress-container${enableClusterFlip ? " is-flippable" : ""}`}
+      data-palette={matrixColorTheme || "default"}
+    >
+      <div className="mao-progress-head">
+        <div className="mao-progress-title-wrap">
+          <h3 className="mao-progress-title">
+            <Activity size={17} className="text-(--text-primary)" />
+            <span>集群状态</span>
+          </h3>
+          <p className="mao-progress-subtitle">
+            全节点实时负载与机架全景
+          </p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap justify-end">
+          <span className={`mao-status-pill ${isAllHealthy ? "is-healthy" : "is-warning"}`}>
+            <span className="mao-status-dot" />
+            {isAllHealthy ? "状态健康" : overview.totalNodes === 0 ? "未连接" : `存在离线 (${overview.offlineNodes})`}
+          </span>
+          {bandwidthRating && (
+            <span
+              className="overview-card-rating is-bandwidth-badge"
+              data-rating-level={bandwidthRating.level}
+              title={`全站实时带宽评级: ${bandwidthRating.label}`}
+            >
+              <span className="mao-status-dot" />
+              {bandwidthRating.label}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* 矩阵布局：整屏呈现服务器机架方格热力矩阵 */}
+      <div className="mao-cluster-body-wrap">
+        <div className="mao-cluster-pane">
+          <ClusterHeatmap
+            nodes={visibleNodes}
+            nameByUuid={nameByUuid}
+            onlinePct={onlinePct}
+            onlineNodes={overview.onlineNodes}
+            offlineNodes={overview.offlineNodes}
+            totalNodes={overview.totalNodes}
+            colorTheme={matrixColorTheme}
+            mockFill={matrixMockFill}
+            bootAnimation={matrixBootAnimation}
+            bootEffect={matrixBootEffect}
+            customPattern={matrixCustomPattern}
+          />
+        </div>
+      </div>
+    </div>
+  );
+
+  const activeCardIds = useMemo(() => {
+    return normalizeOverviewCards(overviewCards ?? overviewCardOrder);
+  }, [overviewCards, overviewCardOrder]);
+
+  const renderCard = (cardId: OverviewCardId) => {
+    return (
+      <OverviewStatCard
+        key={cardId}
+        cardId={cardId}
+        overview={overview}
+        showAssetCard={showAssetCard}
+        isPriceVisible={isPriceVisible}
+        costSummary={costSummary}
+        costLoading={costLoading}
+        costCurrency={costCurrency}
+        exchangeRates={exchangeRates}
+        showDetailButton={showDetailButton}
+        renewalNodes={renewalNodes}
+        isActive={touchActiveCardId === cardId}
+        onClick={() => {
+          setTouchActiveCardId(cardId);
+        }}
+        microVisualMode={
+          overviewStaticCards?.includes(cardId)
+            ? "static"
+            : overviewMicroVisualMode
+        }
+      />
+    );
+  };
 
   return (
     <section
@@ -413,280 +568,28 @@ function HomeOverviewCards({
         </div>
 
         {/* 6 宫格指标卡片 */}
-        <div className="mao-stat-grid" data-cards={showAssetCard ? 6 : 5}>
-          {/* 1. 活跃连接 (全站活跃连接数) */}
-          <div className="mao-stat-card" data-metric="connections">
-            <div className="mao-stat-head">
-              <div className="mao-stat-title-wrap">
-                <StatMetricIcon metric="connections" icon={Network} />
-                <span className="mao-stat-label">活跃连接</span>
-              </div>
-            </div>
-            <div className="mao-stat-value">
-              {totalConnections.toLocaleString()} <span className="mao-stat-unit">Conn</span>
-            </div>
-            <div className="mao-stat-footer">
-              <span className="mao-stat-caption" title={`TCP 连接: ${overview.totalTcpConn.toLocaleString()} · UDP 连接: ${overview.totalUdpConn.toLocaleString()}`}>
-                TCP {overview.totalTcpConn.toLocaleString()} · UDP {overview.totalUdpConn.toLocaleString()}
-              </span>
-            </div>
-          </div>
-
-          {/* 2. 平均 CPU */}
-          <div className="mao-stat-card" data-metric="cpu">
-            <div className="mao-stat-head">
-              <div className="mao-stat-title-wrap">
-                <StatMetricIcon metric="cpu" icon={Cpu} />
-                <span className="mao-stat-label">平均 CPU</span>
-              </div>
-            </div>
-            <div className="mao-stat-value">
-              {overview.avgCpu.toFixed(1)} <span className="mao-stat-unit">%</span>
-            </div>
-            <div className="mao-stat-footer">
-              <span className="mao-stat-caption">
-                {overview.onlineNodes > 0 ? `${overview.onlineNodes} 台在线服务器` : "暂无在线服务器"}
-              </span>
-            </div>
-          </div>
-
-          {/* 3. 内存用量 */}
-          <div className="mao-stat-card" data-metric="ram">
-            <div className="mao-stat-head">
-              <div className="mao-stat-title-wrap">
-                <StatMetricIcon metric="ram" icon={Layers} />
-                <span className="mao-stat-label">内存用量</span>
-              </div>
-            </div>
-            <div className="mao-stat-value">
-              {ramUsedValue} <span className="mao-stat-unit">{ramUsedUnit}</span>
-            </div>
-            <div className="mao-stat-footer">
-              <span className="mao-stat-caption" title={`已用: ${formatBytes(overview.totalRamUsed)} / 总量: ${formatBytes(overview.totalRamTotal)}`}>
-                共 {formatBytes(overview.totalRamTotal)} · {overview.ramPct.toFixed(1)}%
-              </span>
-            </div>
-          </div>
-
-          {/* 4. 硬盘用量 */}
-          <div className="mao-stat-card" data-metric="disk">
-            <div className="mao-stat-head">
-              <div className="mao-stat-title-wrap">
-                <StatMetricIcon metric="disk" icon={HardDrive} />
-                <span className="mao-stat-label">硬盘用量</span>
-              </div>
-            </div>
-            <div className="mao-stat-value">
-              {diskUsedValue} <span className="mao-stat-unit">{diskUsedUnit}</span>
-            </div>
-            <div className="mao-stat-footer">
-              <span className="mao-stat-caption" title={`已用: ${formatBytes(overview.totalDiskUsed)} / 总量: ${formatBytes(overview.totalDiskTotal)}`}>
-                共 {formatBytes(overview.totalDiskTotal)} · {overview.diskPct.toFixed(1)}%
-              </span>
-            </div>
-          </div>
-
-          {/* 5. 最近重启 (全网最近重启时长 & 节点名称) */}
-          <div className="mao-stat-card" data-metric="uptime">
-            <div className="mao-stat-head">
-              <div className="mao-stat-title-wrap">
-                <StatMetricIcon metric="uptime" icon={Timer} />
-                <span className="mao-stat-label">最近重启</span>
-              </div>
-            </div>
-            <div className="mao-stat-value">
-              {recentReboot ? (
-                <>
-                  {recentReboot.value}{" "}
-                  {recentReboot.unit && (
-                    <span className="mao-stat-unit">{recentReboot.unit}</span>
-                  )}
-                </>
-              ) : (
-                "—"
-              )}
-            </div>
-            <div className="mao-stat-footer">
-              <span
-                className="mao-stat-caption truncate"
-                title={
-                  recentReboot
-                    ? `最近重启设备: ${recentReboot.name} · ${recentReboot.fullText}`
-                    : "暂无在线设备"
-                }
-              >
-                {recentReboot ? recentReboot.name : "暂无在线设备"}
-              </span>
-            </div>
-          </div>
-
-          {/* 6. 资产总值 (右上角钱币图标集成临期提醒悬浮窗) */}
-          {showAssetCard && (
-            <div className={`mao-stat-card${renewalPopoverOpen ? " is-popover-open" : ""}`} data-metric="asset">
-              <div className="mao-stat-head">
-                <div className="mao-stat-title-wrap">
-                  <StatMetricIcon metric="asset" icon={CircleDollarSign} />
-                  <span className="mao-stat-label">资产总值</span>
-                </div>
-                {showDetailButton && (
-                  <RenewalReminder nodes={renewalNodes} onOpenChange={setRenewalPopoverOpen}>
-                    <Link
-                      to="/assets"
-                      className="overview-card-action mao-stat-action"
-                      aria-label="打开资产统计页"
-                      title={renewalCount > 0 ? `${renewalCount} 台设备即将到期` : "资产统计"}
-                    >
-                      <CircleDollarSign size={14} className={renewalCount > 0 ? "text-(--status-warning)" : ""} />
-                    </Link>
-                  </RenewalReminder>
-                )}
-              </div>
-              <div className="mao-stat-value">
-                {renderAssetValue()}
-              </div>
-              <div className="mao-stat-footer">
-                <span className="mao-stat-caption">
-                  {!isPriceVisible ? "仅管理员可见" : "实时汇率折算"}
-                </span>
-                {renderRating(assetRating)}
-              </div>
-            </div>
-          )}
+        <div className="mao-stat-grid" data-visual-mode={overviewCardVisualMode || "adaptive"}>
+          {activeCardIds.map((cardId) => renderCard(cardId))}
         </div>
       </div>
 
-      {/* 右侧集群状态区域 */}
+      {/* 右侧集群状态区域（点击空白处 3D 双面平滑翻转） */}
       <div className="mao-hero-side">
-        <div
-          className="mao-progress-container"
-          data-palette={matrixColorTheme || "default"}
+        <TiltedCard
+          isFlipped={enableClusterFlip ? isClusterFlipped : false}
+          onFlipChange={enableClusterFlip ? setIsClusterFlipped : undefined}
+          className="mao-cluster-tilted-card"
+          perspective={1300}
+          backContent={
+            enableClusterFlip
+              ? isDefaultMatrix
+                ? renderClassicClusterFace()
+                : renderMatrixClusterFace()
+              : undefined
+          }
         >
-          <div className="mao-progress-head">
-            <div className="mao-progress-title-wrap">
-              <h3 className="mao-progress-title">
-                <Activity size={17} className="text-(--text-primary)" />
-                <span>集群状态</span>
-              </h3>
-              <p className="mao-progress-subtitle">
-                {clusterOverviewMode === "classic"
-                  ? "服务器在线率与实时网络吞吐"
-                  : "全节点实时负载与机架全景"}
-              </p>
-            </div>
-            <div className="flex items-center gap-2 flex-wrap justify-end">
-
-              <span className={`mao-status-pill ${isAllHealthy ? "is-healthy" : "is-warning"}`}>
-                <span className="mao-status-dot" />
-                {isAllHealthy ? "状态健康" : overview.totalNodes === 0 ? "未连接" : `存在离线 (${overview.offlineNodes})`}
-              </span>
-              {bandwidthRating && (
-                <span
-                  className="overview-card-rating is-bandwidth-badge"
-                  data-rating-level={bandwidthRating.level}
-                  title={`全站实时带宽评级: ${bandwidthRating.label}`}
-                >
-                  <span className="mao-status-dot" />
-                  {bandwidthRating.label}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* 根据集群状态展示设置，分别呈现「经典布局」或「独立全屏版面」 */}
-          {clusterOverviewMode === "classic" ? (
-            <>
-              {/* 进度模块 1：服务器在线状态 */}
-              <div className="mao-progress-section">
-                <div className="mao-progress-section-header">
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="mao-progress-big-num">{onlinePct.toFixed(0)}%</span>
-                    <span className="mao-progress-unit-label">在线率</span>
-                  </div>
-                  <div className="mao-progress-tag-box">
-                    <span className="mao-progress-tag-label">离线服务器</span>
-                    <span className="mao-progress-tag-val">{overview.offlineNodes} 台</span>
-                  </div>
-                </div>
-                {/* 节点展示：达到 51 台时切换为纯无缝一体化进度条，少于 51 台时呈现经典胶囊块 */}
-                {overview.totalNodes >= 51 ? (
-                  <div
-                    className="mao-seamless-progress"
-                    role="progressbar"
-                    aria-valuenow={Math.round(onlinePct)}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    title={`在线: ${overview.onlineNodes} 台 (${onlinePct.toFixed(1)}%) · 离线: ${overview.offlineNodes} 台`}
-                  >
-                    <div
-                      className="mao-seamless-segment is-online"
-                      style={{ width: `${onlinePct}%` }}
-                    />
-                    {overview.offlineNodes > 0 && (
-                      <div
-                        className="mao-seamless-segment is-offline"
-                        style={{
-                          width: `${(overview.offlineNodes / overview.totalNodes) * 100}%`,
-                        }}
-                      />
-                    )}
-                  </div>
-                ) : (
-                  <div className="mao-node-blocks" role="presentation">
-                    {overview.totalNodes > 0 ? (
-                      Array.from({ length: overview.totalNodes }, (_, i) => {
-                        const isOnline = i < overview.onlineNodes;
-                        const isOffline = i >= overview.totalNodes - overview.offlineNodes;
-                        const statusClass = isOnline
-                          ? "is-online"
-                          : isOffline
-                            ? "is-offline"
-                            : "is-unknown";
-                        return (
-                          <span
-                            key={i}
-                            className={`mao-node-block ${statusClass}`}
-                            title={`服务器 ${i + 1}: ${isOnline ? "在线" : isOffline ? "离线" : "未知"}`}
-                          />
-                        );
-                      })
-                    ) : (
-                      <span className="mao-node-block is-unknown" />
-                    )}
-                  </div>
-                )}
-                <div className="mao-progress-section-footer">
-                  <span>在线 {overview.onlineNodes} 台</span>
-                  <span>总计 {overview.totalNodes} 台</span>
-                </div>
-              </div>
-
-              {/* 进度模块 2：实时动态网络曲线图 */}
-              <OverviewTrafficChart
-                netUp={overview.netUp}
-                netDown={overview.netDown}
-              />
-            </>
-          ) : (
-            /* 矩阵布局：整屏呈现服务器机架方格热力矩阵 */
-            <div className="mao-cluster-body-wrap">
-              <div className="mao-cluster-pane">
-                <ClusterHeatmap
-                  nodes={visibleNodes}
-                  nameByUuid={nameByUuid}
-                  onlinePct={onlinePct}
-                  onlineNodes={overview.onlineNodes}
-                  offlineNodes={overview.offlineNodes}
-                  totalNodes={overview.totalNodes}
-                  colorTheme={matrixColorTheme}
-                  mockFill={matrixMockFill}
-                  bootAnimation={matrixBootAnimation}
-                  bootEffect={matrixBootEffect}
-                  customPattern={matrixCustomPattern}
-                />
-              </div>
-            </div>
-          )}
-        </div>
+          {isDefaultMatrix ? renderMatrixClusterFace() : renderClassicClusterFace()}
+        </TiltedCard>
       </div>
     </section>
   );
@@ -727,9 +630,8 @@ function GroupTabs({
   );
 }
 
-// 地区筛选栏:按国旗聚合节点,点击某地区只看该地区;再点一次(或点已选中项)回到全部。
-// 与分组栏是两条独立筛选,可叠加(先分组、后地区)。
-function RegionTabs({
+// 地区筛选栏: GPU 合成器硬件加速 (0% 主线程占用/零开屏卡顿) + 极速手势拖拽 + 物理惯性滑行 + 点选定格/再次点击即时恢复
+const RegionTabs = memo(function RegionTabs({
   regions,
   selectedRegion,
   onSelectRegion,
@@ -738,31 +640,297 @@ function RegionTabs({
   selectedRegion: string;
   onSelectRegion: (region: string) => void;
 }) {
+  const barRef = useRef<HTMLElement>(null);
+  const capsuleRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const singleSetRef = useRef<HTMLDivElement>(null);
+
+  const [isOverflowing, setIsOverflowing] = useState(() => {
+    if (typeof window !== "undefined") {
+      if (window.innerWidth < 640) return regions.length > 4;
+      return regions.length >= 6;
+    }
+    return regions.length >= 6;
+  });
+
+  const [isAnimated, setIsAnimated] = useState(true);
+
+  const marqueeDuration = Math.max(16, regions.length * 3.2);
+
+  const isDraggingRef = useRef(false);
+  const dragStartXRef = useRef(0);
+  const dragStartTrackXRef = useRef(0);
+  const currentTrackXRef = useRef(0);
+  const hasMovedRef = useRef(false);
+  const pointerHistoryRef = useRef<Array<{ x: number; time: number }>>([]);
+  const inertiaRafRef = useRef<number | null>(null);
+
+  const hasSelected = selectedRegion !== HOME_ALL_REGION;
+
+  const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+  // 1. 视口溢出检测
+  useIsomorphicLayoutEffect(() => {
+    const bar = barRef.current;
+    const singleSet = singleSetRef.current;
+    if (!bar || !singleSet) return;
+
+    const updateDimensions = () => {
+      const availableWidth = Math.min(bar.clientWidth, 540);
+      const setWidth = singleSet.offsetWidth;
+      const overflow = setWidth > availableWidth + 2;
+      setIsOverflowing(overflow);
+    };
+
+    updateDimensions();
+
+    const observer = new ResizeObserver(() => {
+      updateDimensions();
+    });
+
+    observer.observe(bar);
+    observer.observe(singleSet);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [regions]);
+
+  // 清理惯性定时器
+  useEffect(() => {
+    return () => {
+      if (inertiaRafRef.current) cancelAnimationFrame(inertiaRafRef.current);
+    };
+  }, []);
+
+  // 循环映射算法：将任意正负物理坐标无缝折叠回 [-singleWidth, 0]，杜绝任何拖拽与滑行露白
+  const getWrappedX = (rawX: number, singleWidth: number) => {
+    if (singleWidth <= 0) return 0;
+    let norm = rawX % singleWidth;
+    if (norm > 0) norm -= singleWidth;
+    return norm; // 恒定位于 [-singleWidth, 0]，正好对应首尾相连的两组连续镜像
+  };
+
+  // 恢复 CSS 硬件加速巡航（将当前物理位移精确映射为 animationDelay）
+  const resumeMarqueeAtCurrentX = (trackX: number) => {
+    const track = trackRef.current;
+    const singleSet = singleSetRef.current;
+    if (!track || !singleSet) return;
+
+    const singleWidth = singleSet.offsetWidth || track.scrollWidth / 3;
+    if (singleWidth <= 0) return;
+
+    const normX = getWrappedX(trackX, singleWidth);
+    let progress = (-normX) / singleWidth; // 0 到 1 之间的进度
+    if (progress >= 1 || progress <= 0) progress = 0;
+    const delay = -(progress * marqueeDuration);
+
+    track.style.animationDelay = `${delay}s`;
+    track.classList.add("is-animated");
+    // 强制触发重排，让浏览器在当前帧立即解析并装载 CSS 动画
+    void track.offsetWidth;
+    // 动画已在当前帧就绪接管，此时安全清除 inline transform，杜绝 1 帧归零空白闪烁
+    track.style.transform = "";
+    setIsAnimated(true);
+  };
+
+  // 2. 手势拖拽与鼠标拖拽（绝不使用 setPointerCapture 拦截子元素，保证按钮点击 100% 触发）
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isOverflowing) return;
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+
+    // 停止正在进行的惯性滑行
+    if (inertiaRafRef.current) {
+      cancelAnimationFrame(inertiaRafRef.current);
+      inertiaRafRef.current = null;
+    }
+
+    const track = trackRef.current;
+    if (!track) return;
+
+    const singleWidth = singleSetRef.current?.offsetWidth || track.scrollWidth / 3;
+
+    // 精准截获当前动画运行到的亚像素物理坐标，并立即折叠至标准无缝区间
+    const style = window.getComputedStyle(track);
+    const matrix = new DOMMatrix(style.transform);
+    const currentX = getWrappedX(matrix.m41, singleWidth);
+
+    track.style.transform = `translate3d(${currentX}px, 0, 0)`;
+    track.classList.remove("is-animated");
+    void track.offsetWidth;
+    setIsAnimated(false);
+
+    isDraggingRef.current = true;
+    hasMovedRef.current = false;
+    dragStartXRef.current = e.clientX;
+    dragStartTrackXRef.current = currentX;
+    currentTrackXRef.current = currentX;
+    pointerHistoryRef.current = [{ x: e.clientX, time: performance.now() }];
+
+    const onPointerMoveWindow = (moveEvent: PointerEvent) => {
+      if (!isDraggingRef.current || !trackRef.current) return;
+      const deltaX = moveEvent.clientX - dragStartXRef.current;
+      if (Math.abs(deltaX) > 4) {
+        hasMovedRef.current = true;
+      }
+
+      const now = performance.now();
+      const history = pointerHistoryRef.current;
+      history.push({ x: moveEvent.clientX, time: now });
+      if (history.length > 6) history.shift();
+
+      const singleW = singleSetRef.current?.offsetWidth || trackRef.current.scrollWidth / 3;
+      const rawX = dragStartTrackXRef.current + deltaX;
+      const nextX = getWrappedX(rawX, singleW);
+      currentTrackXRef.current = nextX;
+      trackRef.current.style.transform = `translate3d(${nextX}px, 0, 0)`;
+    };
+
+    const onPointerUpWindow = () => {
+      window.removeEventListener("pointermove", onPointerMoveWindow);
+      window.removeEventListener("pointerup", onPointerUpWindow);
+      window.removeEventListener("pointercancel", onPointerUpWindow);
+
+      if (!isDraggingRef.current) return;
+      isDraggingRef.current = false;
+
+      // 快速滑动惯性计算 (Inertia Fling)
+      const now = performance.now();
+      const history = pointerHistoryRef.current.filter((p) => now - p.time < 90);
+      let velocity = 0;
+      if (history.length >= 2) {
+        const first = history[0];
+        const last = history[history.length - 1];
+        const dt = (last.time - first.time) / 1000;
+        if (dt > 0.008) {
+          velocity = (last.x - first.x) / dt; // px/s
+        }
+      }
+
+      velocity = Math.max(-2000, Math.min(2000, velocity));
+
+      // 若有明显甩动力度，启动阻尼惯性滑行
+      if (Math.abs(velocity) > 80) {
+        let currentPos = currentTrackXRef.current;
+        let lastFrameTime = performance.now();
+
+        const inertiaStep = (frameNow: number) => {
+          const dt = Math.min((frameNow - lastFrameTime) / 1000, 0.033);
+          lastFrameTime = frameNow;
+
+          currentPos += velocity * dt;
+          const singleW = singleSetRef.current?.offsetWidth || (trackRef.current ? trackRef.current.scrollWidth / 3 : 0);
+          const wrappedPos = getWrappedX(currentPos, singleW);
+          currentTrackXRef.current = wrappedPos;
+          if (trackRef.current) {
+            trackRef.current.style.transform = `translate3d(${wrappedPos}px, 0, 0)`;
+          }
+
+          velocity *= Math.pow(0.92, dt * 60);
+
+          if (Math.abs(velocity) > 12) {
+            inertiaRafRef.current = requestAnimationFrame(inertiaStep);
+          } else {
+            inertiaRafRef.current = null;
+            // 惯性平息后：若未选中则无缝恢复 CSS 合成器巡航，若已选中则停泊在当前位置
+            if (!hasSelected) {
+              resumeMarqueeAtCurrentX(wrappedPos);
+            }
+          }
+        };
+
+        inertiaRafRef.current = requestAnimationFrame(inertiaStep);
+      } else {
+        // 未甩动：若未选中则恢复 CSS 巡航
+        if (!hasSelected) {
+          resumeMarqueeAtCurrentX(currentTrackXRef.current);
+        }
+      }
+
+      // 50ms 后释放 hasMoved 状态，防止误触刚刚拖拽松手时的点击
+      setTimeout(() => {
+        hasMovedRef.current = false;
+      }, 50);
+    };
+
+    window.addEventListener("pointermove", onPointerMoveWindow);
+    window.addEventListener("pointerup", onPointerUpWindow);
+    window.addEventListener("pointercancel", onPointerUpWindow);
+  };
+
+  // 3. 标签点击（防拖拽误触 + 点击选中定格 / 再次点击立即恢复流动）
+  const handleChipClick = (code: string) => {
+    if (hasMovedRef.current) return;
+
+    const active = selectedRegion === code;
+    const nextCode = active ? HOME_ALL_REGION : code;
+    onSelectRegion(nextCode);
+
+    // 如果从选中状态切换为取消选中（恢复全部节点），且当前未在动画中，立即恢复 CSS 漫游
+    if (active && !isAnimated) {
+      resumeMarqueeAtCurrentX(currentTrackXRef.current);
+    }
+  };
+
+  const renderChip = (code: string, count: number, suffix: string, isClone = false) => {
+    const active = selectedRegion === code;
+    return (
+      <button
+        key={`${code}-${suffix}`}
+        type="button"
+        className="home-region-chip"
+        data-active={active ? "true" : "false"}
+        aria-pressed={active}
+        tabIndex={isClone ? -1 : 0}
+        aria-hidden={isClone ? "true" : undefined}
+        onClick={() => handleChipClick(code)}
+        onDragStart={(e) => e.preventDefault()}
+        title={code}
+      >
+        <Flag region={code} size={14} />
+        <span className="home-region-chip-code">{code}</span>
+        <span className="home-region-chip-count">{count}</span>
+      </button>
+    );
+  };
+
+  const trackStyle: CSSProperties = {
+    ...(isOverflowing ? ({ "--marquee-duration": `${marqueeDuration}s` } as CSSProperties) : {}),
+    animationPlayState: hasSelected ? "paused" : "running",
+  };
+
   return (
-    <section className="home-region-bar" aria-label="地区筛选">
-      <div className="home-region-chips" role="group">
-        {regions.map(({ code, count }) => {
-          const active = selectedRegion === code;
-          return (
-            <button
-              key={code}
-              type="button"
-              className="home-region-chip"
-              data-active={active ? "true" : "false"}
-              aria-pressed={active}
-              onClick={() => onSelectRegion(active ? HOME_ALL_REGION : code)}
-              title={code}
-            >
-              <Flag region={code} size={14} />
-              <span className="home-region-chip-code">{code}</span>
-              <span className="home-region-chip-count">{count}</span>
-            </button>
-          );
-        })}
+    <section ref={barRef} className="home-region-bar" aria-label="地区筛选">
+      <div
+        ref={capsuleRef}
+        className="home-region-capsule"
+        data-looping={isOverflowing ? "true" : "false"}
+        onPointerDown={onPointerDown}
+      >
+        <div
+          ref={trackRef}
+          className={`home-region-track ${isOverflowing && isAnimated ? "is-animated" : ""}`}
+          style={trackStyle}
+          role="group"
+        >
+          <div className="home-region-set" ref={singleSetRef}>
+            {regions.map(({ code, count }) => renderChip(code, count, "a"))}
+          </div>
+          {isOverflowing && (
+            <>
+              <div className="home-region-set" aria-hidden="true">
+                {regions.map(({ code, count }) => renderChip(code, count, "b", true))}
+              </div>
+              <div className="home-region-set" aria-hidden="true">
+                {regions.map(({ code, count }) => renderChip(code, count, "c", true))}
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </section>
   );
-}
+});
 
 export function NodeGrid() {
   const now = useHourlyClock();
@@ -783,6 +951,15 @@ export function NodeGrid() {
   const [selectedGroup, setSelectedGroup] = useState(HOME_ALL_GROUP);
   const [selectedRegion, setSelectedRegion] = useState(HOME_ALL_REGION);
   useHomepagePingOverview(mode);
+
+  // 首帧优先让问候语昵称流光与方格热力矩阵独占主线程渲染，下一帧再挂载数十张服务器卡片，消除开屏掉帧
+  const [cardsReady, setCardsReady] = useState(false);
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      setCardsReady(true);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, []);
 
   // 摘要不含名称，先从完整 meta 解析主题隐藏列表，再统一过滤各类数据。
   const hiddenUuids = useHiddenNodeUuids();
@@ -819,6 +996,45 @@ export function NodeGrid() {
     for (const node of visibleMeta) map.set(node.uuid, node.name?.trim() || node.uuid);
     return map;
   }, [visibleMeta]);
+
+  const allPing = useAllPingOverview();
+  const carrierLoss = useMemo(() => {
+    let visibleUuids = visibleMeta.map((m) => m.uuid);
+    const included = themeSettings.carrierLossIncludedNodes;
+    if (included && included.length > 0) {
+      const includedSet = new Set(included);
+      visibleUuids = visibleUuids.filter((uuid) => {
+        const meta = visibleMeta.find((m) => m.uuid === uuid);
+        const name = meta?.name?.trim() || "";
+        return includedSet.has(uuid) || (name && includedSet.has(name));
+      });
+    }
+    const isMultiPingMode =
+      themeSettings.enableHomepageMultiPing &&
+      isHomepageMultiPingConfigured(themeSettings.homepageMultiPingTaskIds);
+    return calculateCarrierLoss(
+      allPing.multiLines,
+      allPing.singleItems,
+      visibleUuids.length > 0 ? visibleUuids : undefined,
+      isMultiPingMode,
+    );
+  }, [
+    allPing.multiLines,
+    allPing.singleItems,
+    visibleMeta,
+    themeSettings.carrierLossIncludedNodes,
+    themeSettings.enableHomepageMultiPing,
+    themeSettings.homepageMultiPingTaskIds,
+  ]);
+
+  const lastCarrierLossRef = useRef<CarrierLossSummary | null>(null);
+  if (carrierLoss.hasAnyData) {
+    lastCarrierLossRef.current = carrierLoss;
+  }
+  const effectiveCarrierLoss = carrierLoss.hasAnyData
+    ? carrierLoss
+    : (lastCarrierLossRef.current ?? carrierLoss);
+
   const overview = useMemo<HomeOverview>(() => {
     let onlineNodes = 0;
     let offlineNodes = 0;
@@ -833,8 +1049,12 @@ export function NodeGrid() {
     let totalDiskTotal = 0;
     let totalTcpConn = 0;
     let totalUdpConn = 0;
+    let totalSwapUsed = 0;
+    let totalSwapTotal = 0;
+    let totalProcesses = 0;
 
     for (const node of visibleNodes) {
+      const metrics = getNodeMetricsSnapshot(node.uuid);
       if (node.online === true) {
         onlineNodes += 1;
         totalCpu += node.cpuPct || 0;
@@ -842,19 +1062,32 @@ export function NodeGrid() {
         totalDiskUsed += node.diskUsed || 0;
         totalTcpConn += node.tcpConn || 0;
         totalUdpConn += node.udpConn || 0;
+        if (metrics) {
+          totalSwapUsed += metrics.swapUsed || 0;
+          totalProcesses += metrics.process || 0;
+        }
       } else if (node.online === false) {
         offlineNodes += 1;
       }
       totalRamTotal += node.ramTotal || 0;
       totalDiskTotal += node.diskTotal || 0;
+      if (metrics) {
+        totalSwapTotal += metrics.swapTotal || 0;
+      }
       trafficUp += node.trafficUp;
       trafficDown += node.trafficDown;
       netUp += node.netUp;
       netDown += node.netDown;
     }
 
+    let totalCores = 0;
+    for (const meta of visibleMeta) {
+      totalCores += meta.cpu_cores || 0;
+    }
+
     const avgCpu = onlineNodes > 0 ? totalCpu / onlineNodes : 0;
     const ramPct = totalRamTotal > 0 ? (totalRamUsed / totalRamTotal) * 100 : 0;
+    const swapPct = totalSwapTotal > 0 ? (totalSwapUsed / totalSwapTotal) * 100 : 0;
     const diskPct = totalDiskTotal > 0 ? (totalDiskUsed / totalDiskTotal) * 100 : 0;
 
     let maxUptimeSeconds = 0;
@@ -896,8 +1129,14 @@ export function NodeGrid() {
       totalUdpConn,
       maxUptimeSeconds,
       recentRebootNode,
+      totalSwapUsed,
+      totalSwapTotal,
+      swapPct,
+      totalProcesses,
+      totalCores,
+      carrierLoss: effectiveCarrierLoss,
     };
-  }, [visibleNodes, visibleMeta]);
+  }, [visibleNodes, visibleMeta, effectiveCarrierLoss]);
   const showHomeOverview = themeSettings.isReady && themeSettings.showHomeOverview;
   const hasNodes = visibleMeta.length > 0;
   const loggedIn = Boolean(me?.logged_in);
@@ -918,12 +1157,12 @@ export function NodeGrid() {
 
     const idleWindow = window as IdleCapableWindow;
     if (idleWindow.requestIdleCallback) {
-      const handle = idleWindow.requestIdleCallback(preloadAssetsPage, { timeout: 2_000 });
+      const handle = idleWindow.requestIdleCallback(preloadAssetsPage, { timeout: 6_000 });
       return () => idleWindow.cancelIdleCallback?.(handle);
     }
 
     // Safari 等无 requestIdleCallback 的浏览器，在首页稳定后再低优先级预取。
-    const handle = window.setTimeout(preloadAssetsPage, 1_000);
+    const handle = window.setTimeout(preloadAssetsPage, 6_000);
     return () => window.clearTimeout(handle);
   }, [showCostDetailButton, showCostFloatingButton]);
 
@@ -932,6 +1171,7 @@ export function NodeGrid() {
   const rateQuery = useQuery({
     queryKey: ["cost-rates", themeSettings.costRateApiUrl],
     queryFn: ({ signal }) => getExchangeRates(themeSettings.costRateApiUrl, { signal }),
+    initialData: () => readCachedExchangeRates(themeSettings.costRateApiUrl, true) ?? undefined,
     staleTime: 60 * 60 * 1000,
     // 「价格」排序也要汇率换算月化价,即便没显示资产卡也得拉一次;但空列表无需拉。
     enabled: (costNeeded || sortField === "price") && hasNodes,
@@ -1055,7 +1295,6 @@ export function NodeGrid() {
   );
   const showGroupTabs =
     themeSettings.isReady && themeSettings.showGroupTabs && groupOptions.length > 0;
-  const showHomeSort = sortEnabled && visibleNodes.length > 1;
   // 地区栏:只有一个地区时筛选无意义,>1 才显示。
   const showRegionBar =
     themeSettings.isReady && themeSettings.showRegionBar && regionOptions.length > 1;
@@ -1071,7 +1310,7 @@ export function NodeGrid() {
       : { gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${minColumnWidth}px), 1fr))` };
   const gridElement = (
     <div className={gridWrapClassName} style={gridStyle}>
-      {cards}
+      {cardsReady ? cards : null}
     </div>
   );
   // 迷你与列表档的控件栏借用小卡列宽，避免跟随密集内容列而被压窄。
@@ -1115,8 +1354,6 @@ export function NodeGrid() {
           showOverviewRatings={themeSettings.showOverviewRatings}
           showBandwidthRating={themeSettings.showBandwidthRating}
           bandwidthRatingLabels={themeSettings.bandwidthRatingLabels}
-          showAssetRating={themeSettings.showAssetRating}
-          assetRatingLabels={themeSettings.assetRatingLabels}
           username={
             me?.logged_in
               ? (themeSettings.adminNickname?.trim() || me?.username || "Admin")
@@ -1126,11 +1363,19 @@ export function NodeGrid() {
           visibleNodes={visibleNodes}
           nameByUuid={nameByUuid}
           clusterOverviewMode={themeSettings.clusterOverviewMode}
+          enableClusterFlip={themeSettings.enableClusterFlip}
           matrixColorTheme={themeSettings.matrixColorTheme}
           matrixMockFill={themeSettings.matrixMockFill}
           matrixBootAnimation={themeSettings.matrixBootAnimation}
           matrixBootEffect={themeSettings.matrixBootEffect}
           matrixCustomPattern={themeSettings.matrixCustomPattern}
+          overviewCards={themeSettings.overviewCards}
+          overviewCardOrder={themeSettings.overviewCardOrder}
+          overviewCardVisualMode={themeSettings.overviewCardVisualMode}
+          overviewMicroVisualMode={themeSettings.overviewMicroVisualMode}
+          overviewStaticCards={themeSettings.overviewStaticCards}
+          costCurrency={themeSettings.costCurrency}
+          exchangeRates={rateQuery.data?.rates}
         />
       )}
     </>
@@ -1163,11 +1408,6 @@ export function NodeGrid() {
                 <Server size={12} className="text-(--text-primary)" />
                 <span>服务器集群</span>
               </div>
-              {showHomeSort && (
-                <div className="mao-section-header-actions">
-                  <HomeSortControl state={sort} />
-                </div>
-              )}
             </div>
             <div className="mao-section-title-wrap">
               <h2 className="mao-section-title">服务器矩阵与实时监控</h2>
@@ -1177,16 +1417,13 @@ export function NodeGrid() {
             </div>
           </div>
         )}
-        {((!showHomeOverview && showHomeSort) || showGroupTabs) && (
+        {showGroupTabs && (
           <div className={controlsWrapClassName} style={controlsStyle}>
-            {showGroupTabs && (
-              <GroupTabs
-                groups={groupOptions}
-                selectedGroup={selectedGroup}
-                onSelectGroup={setSelectedGroup}
-              />
-            )}
-            {!showHomeOverview && showHomeSort && <HomeSortControl state={sort} />}
+            <GroupTabs
+              groups={groupOptions}
+              selectedGroup={selectedGroup}
+              onSelectGroup={setSelectedGroup}
+            />
           </div>
         )}
         {showRegionBar && (
@@ -1197,7 +1434,7 @@ export function NodeGrid() {
           />
         )}
         {isList ? (
-          <NodeListView uuids={orderedUuids} />
+          cardsReady ? <NodeListView uuids={orderedUuids} /> : null
         ) : (
           gridElement
         )}

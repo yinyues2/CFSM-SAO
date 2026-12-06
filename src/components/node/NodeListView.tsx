@@ -1,11 +1,12 @@
 import { memo, useCallback, useState } from "react";
-import { Link } from "react-router-dom";
+import { HomeInstanceLink } from "./HomeInstanceLink";
 import { ArrowDown, ArrowUp, CircleDollarSign } from "lucide-react";
 import { clsx } from "clsx";
 import { Flag } from "@/components/ui/Flag";
 import { OsLogo } from "@/components/ui/OsLogo";
 import { useNodeCardModel } from "@/hooks/useNodeCardModel";
 import { usePreferences } from "@/hooks/usePreferences";
+import { useThemeSettings } from "@/hooks/useThemeSettings";
 import { useMetricColorsVersion } from "@/hooks/useMetricColors";
 import { formatBytes } from "@/utils/format";
 import { speedRateColor } from "@/utils/metricTone";
@@ -168,12 +169,16 @@ function StackLine({
 }
 
 // 网络列:当前延迟在上,聚合延迟柱状图在下(热力着色,与大卡同一视觉语言)。
+/**
+ * 架构设计规范：
+ * 列表视图中的延迟数值严格继承中性次级文本颜色（var(--text-secondary)）。
+ * 严禁在此处使用 inline style 将文本染成 status/latency 颜色。
+ */
 function ListLatency({
   latency,
   loadState,
   hasRealHomepagePingBinding,
   pingIsAssigned,
-  latencyColor,
   buckets,
   redrawKey,
 }: {
@@ -181,7 +186,6 @@ function ListLatency({
   loadState: PingOverviewTaskLoadState | undefined;
   hasRealHomepagePingBinding: boolean;
   pingIsAssigned: boolean;
-  latencyColor: string;
   buckets: Parameters<typeof LatencyBars>[0]["buckets"];
   redrawKey: string;
 }) {
@@ -205,7 +209,6 @@ function ListLatency({
     >
       <span
         className="node-list-latency-value tabular"
-        style={{ color: latencyColor }}
         title={status.title}
       >
         {status.visibleText}
@@ -227,7 +230,10 @@ function ListLatency({
 const NodeRow = memo(function NodeRow({ uuid }: { uuid: string }) {
   const { resolvedAppearance } = usePreferences();
   const colorsVersion = useMetricColorsVersion();
-  const redrawKey = `${resolvedAppearance}:${colorsVersion}`;
+  const themeSettings = useThemeSettings();
+  const { metricColors } = themeSettings;
+  const metricSignature = `${metricColors.cpu}:${metricColors.memory}:${metricColors.disk}:${metricColors.load}`;
+  const redrawKey = `${resolvedAppearance}:${colorsVersion}:${metricSignature}`;
   const model = useNodeCardModel(uuid, {
     pingBucketCount: HOMEPAGE_PING_BUCKET_COUNT,
   });
@@ -247,7 +253,6 @@ const NodeRow = memo(function NodeRow({ uuid }: { uuid: string }) {
     uptime,
     renewalPrice,
     isPriceVisible,
-    latencyColor,
     hasRealHomepagePingBinding,
     loadFraction,
     upRate,
@@ -281,9 +286,9 @@ const NodeRow = memo(function NodeRow({ uuid }: { uuid: string }) {
   ].join("，");
 
   return (
-    <Link
+    <HomeInstanceLink
       id={`node-card-${uuid}`}
-      to={`/server/${encodeURIComponent(uuid)}`}
+      uuid={uuid}
       className={clsx("node-list-row", isOffline && "is-offline")}
       title={detailLabels.title}
       aria-label={rowLabel}
@@ -327,13 +332,13 @@ const NodeRow = memo(function NodeRow({ uuid }: { uuid: string }) {
       </div>
 
       <div className="node-list-cell col-metric">
-        <ListGauge value={pctText(node.cpuPct)} fraction={node.cpuPct / 100} paint="var(--progress-cpu)" redrawKey={redrawKey} />
+        <ListGauge value={pctText(node.cpuPct)} fraction={node.cpuPct / 100} paint={metricColors.cpu} redrawKey={redrawKey} />
       </div>
       <div className="node-list-cell col-metric">
-        <ListGauge value={pctText(node.ramPct)} fraction={node.ramPct / 100} paint="var(--progress-memory)" redrawKey={redrawKey} />
+        <ListGauge value={pctText(node.ramPct)} fraction={node.ramPct / 100} paint={metricColors.memory} redrawKey={redrawKey} />
       </div>
       <div className="node-list-cell col-metric">
-        <ListGauge value={pctText(node.diskPct)} fraction={node.diskPct / 100} paint="var(--progress-disk)" redrawKey={redrawKey} />
+        <ListGauge value={pctText(node.diskPct)} fraction={node.diskPct / 100} paint={metricColors.disk} redrawKey={redrawKey} />
       </div>
 
       <div className="node-list-cell col-load">
@@ -341,7 +346,7 @@ const NodeRow = memo(function NodeRow({ uuid }: { uuid: string }) {
           value={node.load1.toFixed(2)}
           unit=""
           fraction={loadFraction}
-          paint="var(--progress-load)"
+          paint={metricColors.load}
           redrawKey={redrawKey}
         />
       </div>
@@ -351,13 +356,13 @@ const NodeRow = memo(function NodeRow({ uuid }: { uuid: string }) {
           icon={<ArrowUp size={11} strokeWidth={2.4} />}
           value={upRate.value}
           unit={upRate.unit}
-          color={speedRateColor(upRate.unit)}
+          color={speedRateColor(upRate.unit, metricColors)}
         />
         <StackLine
           icon={<ArrowDown size={11} strokeWidth={2.4} />}
           value={downRate.value}
           unit={downRate.unit}
-          color={speedRateColor(downRate.unit)}
+          color={speedRateColor(downRate.unit, metricColors)}
         />
       </div>
 
@@ -380,39 +385,43 @@ const NodeRow = memo(function NodeRow({ uuid }: { uuid: string }) {
           loadState={ping.loadState}
           hasRealHomepagePingBinding={hasRealHomepagePingBinding}
           pingIsAssigned={ping.isAssigned}
-          latencyColor={latencyColor}
           buckets={pingBuckets}
           redrawKey={redrawKey}
         />
       </div>
 
       <div className="node-list-cell col-life node-list-stack">
-        <StackLine value={uptime.value} unit={uptime.unit} color="var(--progress-cpu)" />
+        <StackLine value={uptime.value} unit={uptime.unit} color={metricColors.cpu} />
         <StackLine value={expire.value} unit={expire.unit} color={expireColor} />
       </div>
-    </Link>
+    </HomeInstanceLink>
   );
 });
 
 export function NodeListView({ uuids }: { uuids: string[] }) {
+  const themeSettings = useThemeSettings();
+  const isLayered = themeSettings.serverCardTemplate === "layered";
+
   return (
-    <div className="node-list-scroll">
-      <div className="node-list">
-        <div className="node-list-row node-list-head" aria-hidden>
-          <div className="node-list-cell node-list-node">节点</div>
-          <div className="node-list-cell col-os">系统</div>
-          <div className="node-list-cell col-metric">CPU</div>
-          <div className="node-list-cell col-metric">内存</div>
-          <div className="node-list-cell col-metric">磁盘</div>
-          <div className="node-list-cell col-load">负载</div>
-          <div className="node-list-cell col-live">实时</div>
-          <div className="node-list-cell col-traffic">流量</div>
-          <div className="node-list-cell col-net">网络</div>
-          <div className="node-list-cell col-life">在线 / 到期</div>
+    <div className={clsx("node-list-container", isLayered && "is-layered")}>
+      <div className={clsx("node-list-scroll", isLayered && "is-layered")}>
+        <div className={clsx("node-list", isLayered && "is-layered")}>
+          <div className="node-list-row node-list-head" aria-hidden>
+            <div className="node-list-cell node-list-node">节点</div>
+            <div className="node-list-cell col-os">系统</div>
+            <div className="node-list-cell col-metric">CPU</div>
+            <div className="node-list-cell col-metric">内存</div>
+            <div className="node-list-cell col-metric">磁盘</div>
+            <div className="node-list-cell col-load">负载</div>
+            <div className="node-list-cell col-live">实时</div>
+            <div className="node-list-cell col-traffic">流量</div>
+            <div className="node-list-cell col-net">网络</div>
+            <div className="node-list-cell col-life">在线 / 到期</div>
+          </div>
+          {uuids.map((uuid) => (
+            <NodeRow key={uuid} uuid={uuid} />
+          ))}
         </div>
-        {uuids.map((uuid) => (
-          <NodeRow key={uuid} uuid={uuid} />
-        ))}
       </div>
     </div>
   );

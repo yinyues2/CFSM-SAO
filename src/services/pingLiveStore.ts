@@ -87,6 +87,12 @@ const BACKFILL_RUN_MIN_LENGTH = 4;
 /** 本地样本间隔推不出来时的兜底。 */
 const DEFAULT_LOCAL_CADENCE_MS = 40_000;
 /**
+ * 认定本地样本「仍属于同一段连续浏览」的最大相邻间隔（两次心跳周期 = 4 分钟）。
+ * 移动端用户常隔半小时以上再切回首页：两次访问之间只攒了 1~2 个本地点、却跨了几十分钟，
+ * 这个大跨度是「离站空档」而不是采样节奏 —— 必须剔除，否则会把整段后端窗口点当成已被本地覆盖而丢掉。
+ */
+const MAX_LOCAL_CADENCE_MS = MIN_SAMPLE_GAP_MS * 2;
+/**
  * 权重的单位：一份 = 15 秒，**只跟时长走、不跟窗口步长走**。
  *
  * `resolvePingSampleCounts` 会把权重取整，一份太粗就会被舍入带偏（1 : 1.5 取成 1 : 2，凭空多给一方三成）。
@@ -116,6 +122,8 @@ const windowByUuid = new Map<string, readonly PingLiveSample[]>();
 /** 对外可见的合并结果，引用稳定（`useSyncExternalStore` 要求）。 */
 const seriesByUuid = new Map<string, readonly PingLiveSample[]>();
 const listenersByUuid = new Map<string, Set<Listener>>();
+const globalPingListeners = new Set<Listener>();
+let storeVersion = 0;
 let hydrated = false;
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -251,10 +259,14 @@ function hydrate(): void {
     const now = Date.now();
     for (const [uuid, entries] of Object.entries(nodes as Record<string, unknown>)) {
       if (!Array.isArray(entries)) continue;
-      const samples = entries
+      const allSamples = entries
         .map(fromPersisted)
-        .filter((sample): sample is PingLiveSample => sample != null && isFresh(sample, now))
+        .filter((sample): sample is PingLiveSample => sample != null && sample.time > 0)
         .sort((left, right) => left.time - right.time);
+      if (allSamples.length === 0) continue;
+      const fresh = allSamples.filter((sample) => isFresh(sample, now));
+      // SWR: 优先取新鲜样本; 若已超期, 保留最近的样本作为初值占位, 避免首屏闪烁横杠
+      const samples = fresh.length > 0 ? fresh : allSamples.slice(-5);
       if (samples.length > 0) samplesByUuid.set(uuid, samples);
     }
   } catch {
@@ -320,12 +332,12 @@ function resolveWindowStepMs(window: readonly PingLiveSample[]): number {
   return gaps[Math.floor(gaps.length / 2)]!;
 }
 
-/** 本地样本的实际疏密（相邻间隔中位数）。 */
+/** 本地样本的实际疏密（剔除跨会话大空档后的相邻间隔中位数）。 */
 function resolveCadenceMs(samples: readonly PingLiveSample[]): number {
   const gaps: number[] = [];
   for (let index = 1; index < samples.length; index += 1) {
     const gap = samples[index]!.time - samples[index - 1]!.time;
-    if (gap > 0) gaps.push(gap);
+    if (gap > 0 && gap <= MAX_LOCAL_CADENCE_MS) gaps.push(gap);
   }
   if (gaps.length === 0) return DEFAULT_LOCAL_CADENCE_MS;
   gaps.sort((left, right) => left - right);
@@ -359,9 +371,10 @@ function mergeWindowWithLocal(
 
   const step = resolveWindowStepMs(window);
   const cadence = resolveCadenceMs(local);
-  // 一段本地样本之间隔得比这还远，就当中间断了（标签页被挂起、或刚打开页面），
-  // 那段仍旧交给窗口。取 cadence 的两倍，偶尔慢一拍不算断。
-  const maxLocalGap = Math.max(step, cadence * 2);
+  // 一段本地样本之间隔得比这还远，就当中间断了（标签页被挂起、或移动端隔段时间重开页面），
+  // 那段仍旧交给窗口。取 cadence 的两倍并封顶在 MAX_LOCAL_CADENCE_MS，既容忍偶发抖动，
+  // 又避免跨会话大空档反过来吞掉后端窗口点。
+  const maxLocalGap = Math.max(step, Math.min(cadence * 2, MAX_LOCAL_CADENCE_MS));
 
   const out: PingLiveSample[] = [];
   let cursor = 0;
@@ -444,9 +457,12 @@ function refreshSeries(uuid: string, now: number): void {
  * ------------------------------------------------------------------ */
 
 function emit(uuid: string): void {
+  storeVersion += 1;
   const listeners = listenersByUuid.get(uuid);
-  if (!listeners) return;
-  for (const listener of listeners) listener();
+  if (listeners) {
+    for (const listener of listeners) listener();
+  }
+  for (const listener of globalPingListeners) listener();
 }
 
 /**
@@ -630,20 +646,47 @@ export function subscribePingHistory(uuid: string, listener: Listener): () => vo
   };
 }
 
+export function getAllPingUuids(): string[] {
+  return [...new Set([...samplesByUuid.keys(), ...windowByUuid.keys()])];
+}
+
+export function getPingStoreVersion(): number {
+  return storeVersion;
+}
+
+export function subscribeAllPingHistory(listener: Listener): () => void {
+  globalPingListeners.add(listener);
+  return () => {
+    globalPingListeners.delete(listener);
+  };
+}
+
 /** 节点被删除后清掉它的缓冲区，避免无限增长。 */
 export function retainPingNodes(uuids: Iterable<string>): void {
   const keep = new Set(uuids);
   let changed = false;
+  let removed = false;
   for (const uuid of [...samplesByUuid.keys()]) {
     if (keep.has(uuid)) continue;
     samplesByUuid.delete(uuid);
     changed = true;
+    removed = true;
   }
   for (const uuid of [...windowByUuid.keys()]) {
-    if (!keep.has(uuid)) windowByUuid.delete(uuid);
+    if (!keep.has(uuid)) {
+      windowByUuid.delete(uuid);
+      removed = true;
+    }
   }
   for (const uuid of [...seriesByUuid.keys()]) {
-    if (!keep.has(uuid)) seriesByUuid.delete(uuid);
+    if (!keep.has(uuid)) {
+      seriesByUuid.delete(uuid);
+      removed = true;
+    }
+  }
+  if (removed) {
+    storeVersion += 1;
+    for (const listener of globalPingListeners) listener();
   }
   if (changed) schedulePersist();
 }
@@ -654,6 +697,8 @@ export function resetPingLiveStore(): void {
   windowByUuid.clear();
   seriesByUuid.clear();
   listenersByUuid.clear();
+  globalPingListeners.clear();
+  storeVersion = 0;
   hydrated = false;
   if (persistTimer != null) {
     clearTimeout(persistTimer);

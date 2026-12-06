@@ -614,11 +614,21 @@ function CompactTrafficBar({
   traffic,
   uptimeLabel,
   trafficHeatSpectrum,
+  showTrafficQuota = true,
 }: {
   traffic: TrafficDisplay;
   uptimeLabel: string;
   trafficHeatSpectrum?: string;
+  showTrafficQuota?: boolean;
 }) {
+  if (!showTrafficQuota) {
+    if (!uptimeLabel) return null;
+    return (
+      <div className="compact-node-traffic is-uptime-only" title={uptimeLabel}>
+        <span className="compact-node-traffic-uptime">{uptimeLabel}</span>
+      </div>
+    );
+  }
   // 用量非零但极小时,下限填充"一段的 TRAFFIC_SLIVER_RATIO"(段内一道细边),而不是整段——
   // 否则低用量节点(如 0.01%)会被夸张成快 5.6%。fraction 为 0 时保持全灭。
   const fillFraction =
@@ -764,6 +774,7 @@ export const CompactNodeCard = memo(function CompactNodeCard({
   const showConnections = themeSettings.isReady && themeSettings.showConnections;
   // 开关关闭或节点离线时,完全跳过格式化工作。
   const uptimeLabel = showUptime && !isOffline ? formatCompactUptime(node.uptime) : "";
+  const showTrafficQuota = themeSettings.showTrafficQuota;
   const isLayered = themeSettings.serverCardTemplate === "layered";
 
   if (isLayered) {
@@ -796,6 +807,7 @@ export const CompactNodeCard = memo(function CompactNodeCard({
             traffic={traffic}
             uptimeLabel={uptimeLabel}
             trafficHeatSpectrum={trafficHeatSpectrum}
+            showTrafficQuota={showTrafficQuota}
           />
         </div>
 
@@ -849,6 +861,7 @@ export const CompactNodeCard = memo(function CompactNodeCard({
         traffic={traffic}
         uptimeLabel={uptimeLabel}
         trafficHeatSpectrum={trafficHeatSpectrum}
+        showTrafficQuota={showTrafficQuota}
       />
       {homepagePingLines.length > 0 ? (
         <MultiPingStatus

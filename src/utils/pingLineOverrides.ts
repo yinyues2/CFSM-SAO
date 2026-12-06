@@ -130,25 +130,74 @@ export function normalizePingLineOverridesByNode(
 }
 
 /**
+ * 每台节点自己的线路表：`{ uuid: [线路 id...] }`。
+ *
+ * 站点设置 `homepageMultiPingTaskIds` 是所有节点的默认行；这份是逐节点的例外。有的机器只走中转、
+ * 三网对它没意义，有的机器本身就是入口、入口行对它没意义 —— 而 `PingLineOverrides` 只能改某一行的
+ * 内容、不能加减行数，所以给一台机器单独定一张表，行数与顺序都以这张表为准。
+ */
+export type PingTaskIdsByNode = Readonly<Record<string, readonly number[]>>;
+
+export const EMPTY_PING_TASK_IDS_BY_NODE: PingTaskIdsByNode = Object.freeze({});
+
+/** 取某台节点的线路表；没单独配就返回站点默认那份（引用不变，可直接进依赖数组）。 */
+export function nodePingTaskIds(
+  byNode: PingTaskIdsByNode,
+  uuid: string,
+  fallback: readonly number[],
+): readonly number[] {
+  const own = Object.prototype.hasOwnProperty.call(byNode, uuid) ? byNode[uuid] : undefined;
+  return own && own.length > 0 ? own : fallback;
+}
+
+/**
+ * 存储里读出来的东西不可信：元素只认正整数、按线路表筛一遍、去重、截到多线路条数上限；
+ * 空表整条丢掉（空表等于「没单独配」，别让它把某台机器的线路清空）。
+ */
+export function normalizePingTaskIdsByNode(
+  value: unknown,
+  isKnownTaskId: (taskId: number) => boolean = () => true,
+): PingTaskIdsByNode {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return EMPTY_PING_TASK_IDS_BY_NODE;
+  }
+  const normalized: Record<string, readonly number[]> = {};
+  for (const [uuid, taskIds] of Object.entries(value)) {
+    if (!uuid || uuid === "__proto__" || !Array.isArray(taskIds)) continue;
+    const ids: number[] = [];
+    for (const raw of taskIds) {
+      if (!isPositiveTaskId(raw) || !isKnownTaskId(raw)) continue;
+      if (ids.includes(raw)) continue;
+      ids.push(raw);
+      if (ids.length >= HOMEPAGE_MULTI_PING_MAX_COUNT) break;
+    }
+    if (ids.length > 0) normalized[uuid] = ids;
+  }
+  return Object.keys(normalized).length > 0 ? normalized : EMPTY_PING_TASK_IDS_BY_NODE;
+}
+
+/**
  * 「保存到后端」时把本机换过的线路并进站点那份，得到要写上去的 `homepagePingLineOverrides`。
  *
  * 按行叠：一行记的是「这一行显示哪条线路」，本机表不管是相对哪份默认算出来的都能直接叠，本机换过的行
- * 压过站点已存的。然后和 `siteTaskIds` 相同的行删掉（换回站点线路 = 不再覆盖）、超出条数的行丢掉，
+ * 压过站点已存的。然后和节点基线线路表相同的行删掉（换回默认线路 = 不再覆盖）、超出条数的行丢掉，
  * 叠完不生效（含撞出重复行、渲染时会整份退回）的节点整台不存。
  */
 export function mergePingLineOverridesByNode(
   siteTaskIds: readonly number[],
   site: PingLineOverridesByNode,
   local: PingLineOverridesByNode,
+  byNode: PingTaskIdsByNode = EMPTY_PING_TASK_IDS_BY_NODE,
 ): PingLineOverridesByNode {
   const merged: Record<string, PingLineOverrides> = {};
   for (const uuid of new Set([...Object.keys(site), ...Object.keys(local)])) {
     if (!uuid || uuid === "__proto__") continue;
+    const baseTaskIds = nodePingTaskIds(byNode, uuid, siteTaskIds);
     const siteNode = nodePingLineOverrides(site, uuid);
     // 站点那份本身已经不生效（站长后来改了线路表、撞出重复）就别拿来打底，
     // 否则会把本机刚换的行一起拖成「不生效」而整台丢掉。
     const base =
-      resolveNodePingLineTaskIds(siteTaskIds, siteNode) === siteTaskIds
+      resolveNodePingLineTaskIds(baseTaskIds, siteNode) === baseTaskIds
         ? EMPTY_PING_LINE_OVERRIDES
         : siteNode;
     const node: Record<string, number> = {};
@@ -157,9 +206,9 @@ export function mergePingLineOverridesByNode(
       ...nodePingLineOverrides(local, uuid),
     })) {
       const index = Number(slot);
-      if (index < siteTaskIds.length && taskId !== siteTaskIds[index]) node[slot] = taskId;
+      if (index < baseTaskIds.length && taskId !== baseTaskIds[index]) node[slot] = taskId;
     }
-    if (resolveNodePingLineTaskIds(siteTaskIds, node) !== siteTaskIds) merged[uuid] = node;
+    if (resolveNodePingLineTaskIds(baseTaskIds, node) !== baseTaskIds) merged[uuid] = node;
   }
   return Object.keys(merged).length > 0 ? merged : EMPTY_PING_LINE_OVERRIDES_BY_NODE;
 }

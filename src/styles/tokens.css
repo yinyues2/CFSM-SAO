@@ -152,6 +152,13 @@
 
   --ring: rgba(59, 130, 246, 0.35);
 
+  /* 右侧点阵背景地球配色 */
+  --globe-sphere: #e4e8ef;
+  --globe-land: #334155;
+  --globe-rim: #18181b;
+  --globe-marker: var(--theme-accent, #059669);
+  --globe-offline: #71717a;
+
   --canvas-glow: none;
 }
 
@@ -281,6 +288,13 @@
   --tag-sand-fg: #c5c2bc;
 
   --ring: rgba(83, 155, 245, 0.5);
+
+  /* 右侧点阵背景地球配色 */
+  --globe-sphere: #14171f;
+  --globe-land: #cbd5e1;
+  --globe-rim: #f4f4f5;
+  --globe-marker: var(--theme-accent, #10b981);
+  --globe-offline: #6b7280;
 
   --canvas-glow: none;
 }

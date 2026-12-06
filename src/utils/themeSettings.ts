@@ -35,8 +35,11 @@ import {
 } from "@/utils/pingTasks";
 import {
   EMPTY_PING_LINE_OVERRIDES_BY_NODE,
+  EMPTY_PING_TASK_IDS_BY_NODE,
   normalizePingLineOverridesByNode,
+  normalizePingTaskIdsByNode,
   type PingLineOverridesByNode,
+  type PingTaskIdsByNode,
 } from "@/utils/pingLineOverrides";
 import {
   type SiteBrandIconId,
@@ -462,6 +465,8 @@ export interface ResolvedThemeSettings {
   enableHomepageMultiPing: boolean;
   homepageMultiPingTaskIds: number[];
   homepagePingLineOverrides: PingLineOverridesByNode;
+  /** 逐节点的线路表：没配的节点用 `homepageMultiPingTaskIds`。行数按这台自己的表走。 */
+  homepagePingLineTaskIdsByNode: PingTaskIdsByNode;
   fakePingForUnbound: boolean;
   pingLatencyThresholds: PingLatencyThresholds;
   pingLatencyColors: PingLatencyColors;
@@ -506,6 +511,8 @@ export interface ResolvedThemeSettings {
   showBandwidthRating: boolean;
   bandwidthRatingLabels: string;
   compactShowTrafficTotal: boolean;
+  /** 卡片上的流量阈值区块（剩余量文字 + 18 段光柱）及详情页总流量。 */
+  showTrafficQuota: boolean;
   compactShowBilling: boolean;
   compactShowUptime: boolean;
   showConnections: boolean;
@@ -536,6 +543,7 @@ export const DEFAULT_THEME_SETTINGS: ResolvedThemeSettings = {
   enableHomepageMultiPing: true,
   homepageMultiPingTaskIds: [...DEFAULT_HOMEPAGE_MULTI_PING_TASK_IDS],
   homepagePingLineOverrides: EMPTY_PING_LINE_OVERRIDES_BY_NODE,
+  homepagePingLineTaskIdsByNode: EMPTY_PING_TASK_IDS_BY_NODE,
   fakePingForUnbound: false,
   pingLatencyThresholds: DEFAULT_PING_LATENCY_THRESHOLDS,
   pingLatencyColors: DEFAULT_PING_LATENCY_COLORS,
@@ -573,6 +581,7 @@ export const DEFAULT_THEME_SETTINGS: ResolvedThemeSettings = {
   showBandwidthRating: true,
   bandwidthRatingLabels: "",
   compactShowTrafficTotal: true,
+  showTrafficQuota: true,
   compactShowBilling: true,
   compactShowUptime: true,
   showConnections: false,
@@ -1007,6 +1016,9 @@ export function normalizeThemeSettings(
     enableHomepageMultiPing: enabledUnlessFalse(settings?.enableHomepageMultiPing),
     homepageMultiPingTaskIds,
     homepagePingLineOverrides: normalizePingLineOverridesByNode(settings?.homepagePingLineOverrides),
+    homepagePingLineTaskIdsByNode: normalizePingTaskIdsByNode(
+      settings?.homepagePingLineTaskIdsByNode,
+    ),
     fakePingForUnbound: settings?.fakePingForUnbound === true,
     pingLatencyThresholds: normalizePingLatencyThresholds(settings?.pingLatencyThresholds),
     pingLatencyColors: normalizePingLatencyColors(settings?.pingLatencyColors),
@@ -1045,6 +1057,7 @@ export function normalizeThemeSettings(
     showBandwidthRating: enabledUnlessFalse(settings?.showBandwidthRating),
     bandwidthRatingLabels: normalizePlainText(settings?.bandwidthRatingLabels),
     compactShowTrafficTotal: enabledUnlessFalse(settings?.compactShowTrafficTotal),
+    showTrafficQuota: enabledUnlessFalse(settings?.showTrafficQuota),
     compactShowBilling: enabledUnlessFalse(settings?.compactShowBilling),
     compactShowUptime: enabledUnlessFalse(settings?.compactShowUptime),
     showConnections: settings?.showConnections === true,

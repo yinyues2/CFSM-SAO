@@ -611,6 +611,8 @@ export interface ThemeSettings {
   homepageMultiPingTaskIds?: number[];
   /** 站长在卡片上换好、「保存到后端」写上来的逐节点换线：`{ uuid: { 行号: 线路 id } }`。 */
   homepagePingLineOverrides?: Record<string, Record<string, number>>;
+  /** 逐节点的线路表：`{ uuid: [线路 id...] }`，没配的节点走 `homepageMultiPingTaskIds`。 */
+  homepagePingLineTaskIdsByNode?: Readonly<Record<string, readonly number[]>>;
     fakePingForUnbound?: boolean;
   pingLatencyThresholds?: Partial<PingLatencyThresholds>;
   pingLatencyColors?: Partial<PingLatencyColors>;
@@ -663,6 +665,8 @@ export interface ThemeSettings {
   showBandwidthRating?: boolean;
   bandwidthRatingLabels?: string;
   compactShowTrafficTotal?: boolean;
+  /** 卡片上的流量阈值区块（剩余量文字 + 18 段光柱）及详情页总流量。 */
+  showTrafficQuota?: boolean;
   compactShowBilling?: boolean;
   compactShowUptime?: boolean;
   showConnections?: boolean;

@@ -20,9 +20,10 @@ import type { CarrierPingSnapshot } from "@/types/cfsm";
  *
  * **有窗口时以窗口为准，本地点只补缺口**，理由见 {@link mergeWindowWithLocal}。
  *
- * 两者都不查 `/api/history/all`：那个接口会扫节点整段时间窗口的历史行，
+ * 本模块自己不查 `/api/history/all`：那个接口会扫节点整段时间窗口的历史行，
  * 首页给每台节点每分钟查一次会让后端 D1 读行翻几十倍（后端作者实测约 60 倍，
- * 30 秒上报则约 120 倍）。
+ * 30 秒上报则约 120 倍）。历史只有两处会灌进来，都是一次性的：详情页看过的节点，
+ * 以及首页 `usePingHistoryBackfill` 按 15 分钟 TTL 给可见节点补的那一次。
  *
  * 缓冲区只在内存里：首屏的完整窗口由后端给，本地点只是拿来补窗口的缺口，
  * 没必要跨刷新留着（留着反而会把上次会话的陈旧样本混进来）。超过 {@link SAMPLE_TTL_MS}
@@ -122,6 +123,7 @@ const windowByUuid = new Map<string, readonly PingLiveSample[]>();
 const seriesByUuid = new Map<string, readonly PingLiveSample[]>();
 const listenersByUuid = new Map<string, Set<Listener>>();
 const globalPingListeners = new Set<Listener>();
+let storeVersion = 0;
 let hydrated = false;
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -455,6 +457,7 @@ function refreshSeries(uuid: string, now: number): void {
  * ------------------------------------------------------------------ */
 
 function emit(uuid: string): void {
+  storeVersion += 1;
   const listeners = listenersByUuid.get(uuid);
   if (listeners) {
     for (const listener of listeners) listener();
@@ -647,6 +650,10 @@ export function getAllPingUuids(): string[] {
   return [...new Set([...samplesByUuid.keys(), ...windowByUuid.keys()])];
 }
 
+export function getPingStoreVersion(): number {
+  return storeVersion;
+}
+
 export function subscribeAllPingHistory(listener: Listener): () => void {
   globalPingListeners.add(listener);
   return () => {
@@ -658,16 +665,28 @@ export function subscribeAllPingHistory(listener: Listener): () => void {
 export function retainPingNodes(uuids: Iterable<string>): void {
   const keep = new Set(uuids);
   let changed = false;
+  let removed = false;
   for (const uuid of [...samplesByUuid.keys()]) {
     if (keep.has(uuid)) continue;
     samplesByUuid.delete(uuid);
     changed = true;
+    removed = true;
   }
   for (const uuid of [...windowByUuid.keys()]) {
-    if (!keep.has(uuid)) windowByUuid.delete(uuid);
+    if (!keep.has(uuid)) {
+      windowByUuid.delete(uuid);
+      removed = true;
+    }
   }
   for (const uuid of [...seriesByUuid.keys()]) {
-    if (!keep.has(uuid)) seriesByUuid.delete(uuid);
+    if (!keep.has(uuid)) {
+      seriesByUuid.delete(uuid);
+      removed = true;
+    }
+  }
+  if (removed) {
+    storeVersion += 1;
+    for (const listener of globalPingListeners) listener();
   }
   if (changed) schedulePersist();
 }
@@ -679,6 +698,7 @@ export function resetPingLiveStore(): void {
   seriesByUuid.clear();
   listenersByUuid.clear();
   globalPingListeners.clear();
+  storeVersion = 0;
   hydrated = false;
   if (persistTimer != null) {
     clearTimeout(persistTimer);

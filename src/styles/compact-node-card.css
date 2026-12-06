@@ -282,6 +282,12 @@
   padding-top: 10px;
 }
 
+.compact-node-traffic.is-uptime-only {
+  flex-direction: row;
+  justify-content: flex-end;
+  padding-top: 8px;
+}
+
 .compact-node-traffic-body {
   display: grid;
   min-width: 0;

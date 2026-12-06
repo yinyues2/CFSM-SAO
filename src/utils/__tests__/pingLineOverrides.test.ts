@@ -1,14 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { listAvailablePingTaskIds } from "@/hooks/usePingOverview";
+import {
+  filterEnabledPingTaskIds,
+  listAvailablePingTaskIds,
+  listEnabledPingTaskIds,
+} from "@/hooks/usePingOverview";
 import type { PingLiveSample } from "@/services/pingLiveStore";
 import { EMPTY_CARRIER_PING } from "@/types/cfsm";
 import {
   EMPTY_PING_LINE_OVERRIDES,
   EMPTY_PING_LINE_OVERRIDES_BY_NODE,
+  EMPTY_PING_TASK_IDS_BY_NODE,
   mergePingLineOverridesByNode,
   nodePingLineOverrides,
+  nodePingTaskIds,
   normalizePingLineOverrides,
   normalizePingLineOverridesByNode,
+  normalizePingTaskIdsByNode,
   resolveNodePingLineTaskIds,
   switchPingLine,
 } from "@/utils/pingLineOverrides";
@@ -188,5 +195,61 @@ describe("mergePingLineOverridesByNode", () => {
     expect(
       mergePingLineOverridesByNode([1, 4, 3], { "node-a": { "0": 4 } }, { "node-a": { "2": 5 } }),
     ).toEqual({ "node-a": { "2": 5 } });
+  });
+
+  it("merges against a node's own line table when homepagePingLineTaskIdsByNode is set", () => {
+    // 全局只有 2 条，但 node-a 专属表有 4 条；切换第 4 行不应被全局长度截断。
+    expect(
+      mergePingLineOverridesByNode(
+        [1, 2],
+        {},
+        { "node-a": { "3": 6 } },
+        { "node-a": [1, 2, 3, 5] },
+      ),
+    ).toEqual({ "node-a": { "3": 6 } });
+  });
+});
+
+describe("normalizePingTaskIdsByNode & nodePingTaskIds", () => {
+  it("normalizes per-node task lists, dedupes, caps at limit, and drops junk", () => {
+    expect(
+      normalizePingTaskIdsByNode({
+        "node-a": [5, 1, 5, 0, -2, "3"],
+        "node-b": [],
+        "node-c": "invalid",
+        "": [1, 2],
+      }),
+    ).toEqual({ "node-a": [5, 1] });
+    expect(normalizePingTaskIdsByNode(null)).toBe(EMPTY_PING_TASK_IDS_BY_NODE);
+  });
+
+  it("falls back to site task ids when node has no custom list", () => {
+    const fallback = [1, 2, 3];
+    const byNode = { "node-a": [5] };
+    expect(nodePingTaskIds(byNode, "node-a", fallback)).toEqual([5]);
+    expect(nodePingTaskIds(byNode, "node-b", fallback)).toBe(fallback);
+    expect(nodePingTaskIds(byNode, "constructor", fallback)).toBe(fallback);
+  });
+});
+
+describe("listEnabledPingTaskIds & filterEnabledPingTaskIds", () => {
+  const sample = (time: number, values: Partial<PingLiveSample["ping"]>): PingLiveSample => ({
+    time,
+    ping: { ...EMPTY_CARRIER_PING, ...values },
+  });
+
+  it("detects enabled lines from latest sample including timeout (-1) or loss-only", () => {
+    const samples = [
+      sample(1, { ct: 30, cu: 40, cm: 50 }),
+      sample(2, { ct: -1, lossCm: 100, node_1: 18 }),
+    ];
+    expect(listEnabledPingTaskIds(samples)).toEqual([1, 3, 5]);
+    expect(listEnabledPingTaskIds([])).toEqual([]);
+  });
+
+  it("filters resolved list by enabled lines and falls back to enabled lines on landing nodes", () => {
+    expect(filterEnabledPingTaskIds([1, 2, 3], [1, 3, 5])).toEqual([1, 3]);
+    expect(filterEnabledPingTaskIds([1, 2, 3], [5])).toEqual([5]);
+    expect(filterEnabledPingTaskIds([1, 2, 3], [])).toEqual([1, 2, 3]);
   });
 });

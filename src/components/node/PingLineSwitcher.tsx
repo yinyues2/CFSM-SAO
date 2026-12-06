@@ -11,7 +11,9 @@ import {
 import { createPortal } from "react-dom";
 import { Check, RotateCcw } from "lucide-react";
 import {
+  filterEnabledPingTaskIds,
   useAvailablePingTaskIds,
+  useEnabledPingTaskIds,
   useNodePingLineOverrides,
 } from "@/hooks/usePingOverview";
 import { useCarrierNames } from "@/hooks/usePublicConfig";
@@ -21,6 +23,7 @@ import { setPingLineOverrides } from "@/services/pingLineOverrideStore";
 import {
   EMPTY_PING_LINE_OVERRIDES,
   nodePingLineOverrides,
+  nodePingTaskIds,
   resolveNodePingLineTaskIds,
   switchPingLine,
 } from "@/utils/pingLineOverrides";
@@ -41,10 +44,12 @@ const VIEWPORT_MARGIN_PX = 8;
 export function PingLineSwitcher({
   uuid,
   slot,
+  taskId,
   taskName,
 }: {
   uuid: string;
   slot: number;
+  taskId?: number;
   taskName: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -80,6 +85,7 @@ export function PingLineSwitcher({
           id={panelId}
           uuid={uuid}
           slot={slot}
+          taskId={taskId}
           triggerRef={triggerRef}
           onClose={close}
         />
@@ -92,34 +98,52 @@ function PingLineMenu({
   id,
   uuid,
   slot,
+  taskId,
   triggerRef,
   onClose,
 }: {
   id: string;
   uuid: string;
   slot: number;
+  taskId?: number;
   triggerRef: RefObject<HTMLButtonElement | null>;
   onClose: (restoreFocus: boolean) => void;
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null);
-  const { homepageMultiPingTaskIds, homepagePingLineOverrides } = useThemeSettings();
+  const {
+    homepageMultiPingTaskIds,
+    homepagePingLineOverrides,
+    homepagePingLineTaskIdsByNode,
+  } = useThemeSettings();
   const overrides = useNodePingLineOverrides(uuid);
   const available = useAvailablePingTaskIds(uuid);
+  const enabledTaskIds = useEnabledPingTaskIds(uuid);
   const carrierNames = useCarrierNames();
-  // 这台节点的「默认」= 站点线路表 + 站长存到后端的逐节点换线；本机换的行相对它记，「恢复默认」也回到它。
-  const nodeDefault = resolveNodePingLineTaskIds(
+  // 这台节点的「默认」= 节点专属线路表（无则回退站点线路表）+ 站长存到后端的逐节点换线；
+  // 本机换的行相对它记，「恢复默认」也回到它。
+  const nodeBaseTaskIds = nodePingTaskIds(
+    homepagePingLineTaskIdsByNode,
+    uuid,
     homepageMultiPingTaskIds,
+  );
+  const nodeDefault = resolveNodePingLineTaskIds(
+    nodeBaseTaskIds,
     nodePingLineOverrides(homepagePingLineOverrides, uuid),
   );
-  const displayed = resolveNodePingLineTaskIds(nodeDefault, overrides);
-  const currentTaskId = displayed[slot];
-  // 有数据的线路才列（后端对没配探测目标的槽位下发 false，换过去只会是一行「无样本」）；
+  const resolved = resolveNodePingLineTaskIds(nodeDefault, overrides);
+  const shown = filterEnabledPingTaskIds(resolved, enabledTaskIds);
+  const currentTaskId = taskId ?? shown[slot] ?? resolved[slot];
+  // 隐藏未启用线路（target='0'）后，卡片上的行号 `slot` 可能与 `resolved` 中的下标错位，
+  // 按当前行实际展示的 `currentTaskId` 定位真实槽位。
+  const resolvedSlot = currentTaskId != null ? resolved.indexOf(currentTaskId) : slot;
+  // 仅列当前真正启用的线路（若尚未收到最新帧则退回缓冲区历史可用线路）；
   // 正在显示的几条哪怕暂时没数据也列上，否则找不到当前选中项，也没法把它换回来。
+  const selectable = enabledTaskIds.length > 0 ? enabledTaskIds : available;
   const options = CARRIER_TASKS.filter(
-    (task) => available.includes(task.id) || displayed.includes(task.id),
+    (task) => selectable.includes(task.id) || shown.includes(task.id),
   ).map((task) => task.id);
   // 没有生效的本机覆盖时 resolve 原样返回默认那份数组，引用不同就说明本机换过。
-  const customized = displayed !== nodeDefault;
+  const customized = resolved !== nodeDefault;
 
   useLayoutEffect(() => {
     const trigger = triggerRef.current;
@@ -177,8 +201,10 @@ function PingLineMenu({
     };
   }, [onClose, triggerRef]);
 
-  const select = (taskId: number) => {
-    setPingLineOverrides(uuid, switchPingLine(nodeDefault, overrides, slot, taskId));
+  const select = (nextTaskId: number) => {
+    if (resolvedSlot >= 0) {
+      setPingLineOverrides(uuid, switchPingLine(nodeDefault, overrides, resolvedSlot, nextTaskId));
+    }
     onClose(true);
   };
 
@@ -219,20 +245,22 @@ function PingLineMenu({
       aria-label="切换线路"
       onKeyDown={handleKeyDown}
     >
-      {options.map((taskId) => {
-        const active = taskId === currentTaskId;
+      {options.map((candidateTaskId) => {
+        const active = candidateTaskId === currentTaskId;
         // 已经在别的行显示的线路：选它是两行互换，不会画出两行一样的。
-        const swaps = !active && displayed.includes(taskId);
+        const swaps = !active && resolvedSlot >= 0 && shown.includes(candidateTaskId);
         return (
           <button
-            key={taskId}
+            key={candidateTaskId}
             type="button"
             className="ping-line-menu-item"
             data-active={active ? "true" : "false"}
             aria-current={active ? "true" : undefined}
-            onClick={() => select(taskId)}
+            onClick={() => select(candidateTaskId)}
           >
-            <span className="ping-line-menu-label">{carrierTaskName(taskId, carrierNames)}</span>
+            <span className="ping-line-menu-label">
+              {carrierTaskName(candidateTaskId, carrierNames)}
+            </span>
             {swaps && <span className="ping-line-menu-hint">互换</span>}
             {active && <Check size={14} aria-hidden />}
           </button>

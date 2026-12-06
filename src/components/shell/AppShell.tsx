@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Outlet, ScrollRestoration, useLocation } from "react-router-dom";
 import { Lock, WifiOff, RotateCw, ArrowRight } from "lucide-react";
 import { TurnstileGate } from "./TurnstileGate";
+import { BackgroundGlobe } from "./BackgroundGlobe";
 import { RealtimeSessionPrompt } from "./RealtimeSessionPrompt";
 import { SiteThemeSyncNotice } from "./SiteThemeSyncNotice";
 import { Spinner } from "@/components/ui/Spinner";
@@ -166,10 +167,14 @@ export function AppShell() {
 
   return (
     <div
-      className="relative flex min-h-screen flex-col"
+      className="relative isolate flex min-h-screen flex-col"
       data-palette={activePalette}
       data-dark-brand-color={currentDarkBrandColor ? "true" : "false"}
     >
+      <BackgroundGlobe
+        showMarkers={!isPrivateVisitor && !awaitingVerification && !accessError}
+        loggedIn={auth.data?.logged_in === true}
+      />
       <TurnstileGate />
       {/* SAO 风格顶部导航 Bar 框架 */}
       <header className="mao-top-nav-bar">

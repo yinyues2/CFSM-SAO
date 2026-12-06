@@ -87,13 +87,15 @@
   z-index: 40;
   width: 100%;
   border-bottom: 1px solid rgba(0, 0, 0, 0.06);
-  background: #f4f5f7;
+  background: rgba(244, 245, 247, 0.78);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   padding-top: env(safe-area-inset-top, 0px);
   transition: border-color 160ms ease, background 160ms ease;
 }
 
 :root[data-appearance="dark"] .mao-top-nav-bar {
-  background: #09090b;
+  background: rgba(9, 9, 11, 0.76);
   border-bottom-color: rgba(255, 255, 255, 0.08);
 }
 
@@ -201,7 +203,7 @@
   gap: 18px;
   border: 1px solid rgba(0, 0, 0, 0.06);
   border-radius: 22px;
-  background: var(--surface-elev, #eaecf0);
+  background: rgba(234, 236, 240, 0.54);
   padding: clamp(14px, 2vw, 24px);
   margin-bottom: 40px;
   box-shadow: none;
@@ -210,7 +212,7 @@
 }
 
 :root[data-appearance="dark"] .mao-dashboard-hero {
-  background: #121214;
+  background: rgba(18, 18, 20, 0.56);
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: 0 8px 32px -8px rgba(0, 0, 0, 0.6);
 }
@@ -716,9 +718,9 @@
   justify-content: space-between;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.75);
-  background: rgba(255, 255, 255, 0.48);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(8px) saturate(140%);
+  -webkit-backdrop-filter: blur(8px) saturate(140%);
   padding: 13px 15px;
   min-height: 96px;
   height: 100%;
@@ -727,22 +729,22 @@
 }
 
 :root[data-appearance="dark"] .mao-stat-card {
-  background: #1c1c1f;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  background: rgba(24, 24, 28, 0.66);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: 0 2px 8px 0 rgba(0, 0, 0, 0.25);
 }
 
 .mao-stat-card:hover {
-  background: rgba(255, 255, 255, 0.68);
+  background: rgba(255, 255, 255, 0.74);
   border-color: rgba(255, 255, 255, 0.95);
   box-shadow: 0 6px 16px -3px rgba(0, 0, 0, 0.06);
   transform: translateY(-1px);
 }
 
 :root[data-appearance="dark"] .mao-stat-card:hover {
-  background: #27272a;
+  background: rgba(34, 34, 40, 0.8);
   border-color: rgba(255, 255, 255, 0.18);
   box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.45);
 }
@@ -1803,9 +1805,9 @@
   justify-content: flex-start;
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.75);
-  background: rgba(255, 255, 255, 0.48);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(8px) saturate(140%);
+  -webkit-backdrop-filter: blur(8px) saturate(140%);
   padding: clamp(14px, 1.8vw, 18px);
   gap: 14px;
   box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.04);
@@ -1820,9 +1822,9 @@
 }
 
 :root[data-appearance="dark"] .mao-progress-container {
-  background: #1c1c1f;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  background: rgba(24, 24, 28, 0.66);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: 0 2px 8px 0 rgba(0, 0, 0, 0.25);
 }
@@ -3605,7 +3607,7 @@
   flex-direction: column;
   border: 1px solid rgba(0, 0, 0, 0.06);
   border-radius: 22px;
-  background: var(--surface-elev, #eaecf0);
+  background: rgba(234, 236, 240, 0.54);
   padding: clamp(16px, 2vw, 24px);
   margin-bottom: 8px;
   box-shadow: none;
@@ -3615,7 +3617,7 @@
 }
 
 :root[data-appearance="dark"] .mao-cluster-card {
-  background: #121214;
+  background: rgba(18, 18, 20, 0.56);
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: 0 8px 32px -8px rgba(0, 0, 0, 0.6);
 }

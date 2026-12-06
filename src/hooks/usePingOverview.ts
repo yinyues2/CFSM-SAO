@@ -5,6 +5,7 @@ import { useThemeSettings } from "@/hooks/useThemeSettings";
 import {
   getAllPingUuids,
   getPingHistorySnapshot,
+  getPingStoreVersion,
   subscribeAllPingHistory,
   subscribePingHistory,
   PING_WINDOW_MS,
@@ -33,6 +34,7 @@ import type {
 } from "@/types/cfsm";
 import {
   nodePingLineOverrides,
+  nodePingTaskIds,
   resolveNodePingLineTaskIds,
   type PingLineOverrides,
   type PingLineOverridesByNode,
@@ -48,8 +50,9 @@ import type { NodeViewMode } from "@/utils/themeSettings";
 /**
  * 首页延迟数据。
  *
- * 数据来自 `@/services/pingLiveStore` 的实时缓冲区（由 `/api/servers` 与 WebSocket 推送
- * 累积），不查历史接口 —— 逐节点查 `/api/history/all` 会让后端 D1 读行翻几十倍。
+ * 数据来自 `@/services/pingLiveStore` 的实时缓冲区（由 `/api/servers`、WebSocket 推送，
+ * 以及 `usePingHistoryBackfill` 每 15 分钟一次的历史回填累积）。这里自己不查历史接口 ——
+ * 逐节点、按渲染周期查 `/api/history/all` 会让后端 D1 读行翻几十倍。
  * 实例详情页的 Ping 图表仍然读历史，那是用户主动打开、单节点一次的请求。
  */
 
@@ -369,65 +372,114 @@ export function useAllPingLineOverrides(): PingLineOverridesByNode {
   );
 }
 
-let pingLiveChangeCounter = 0;
 export function useAllPingOverview(): {
   multiLines: Map<string, HomepagePingLine[]>;
   singleItems: Map<string, PingOverviewItem>;
 } {
-  const subscribe = useCallback((cb: () => void) => {
-    return subscribeAllPingHistory(() => {
-      pingLiveChangeCounter = (pingLiveChangeCounter + 1) % 1_000_000;
-      cb();
-    });
-  }, []);
-  const getSnapshot = useCallback(() => pingLiveChangeCounter, []);
-  useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const pingVersion = useSyncExternalStore(
+    subscribeAllPingHistory,
+    getPingStoreVersion,
+    getPingStoreVersion,
+  );
 
-  const { homepageMultiPingTaskIds, homepagePingLineOverrides } = useThemeSettings();
+  const {
+    homepageMultiPingTaskIds,
+    homepagePingLineOverrides,
+    homepagePingLineTaskIdsByNode,
+  } = useThemeSettings();
+  const localLineOverrides = useAllPingLineOverrides();
   const carrierNames = useCarrierNames();
 
   return useMemo(() => {
     const multiLines = new Map<string, HomepagePingLine[]>();
     const singleItems = new Map<string, PingOverviewItem>();
+    if (pingVersion < 0) return { multiLines, singleItems };
     const uuids = getAllPingUuids();
     for (const uuid of uuids) {
       const samples = getPingHistorySnapshot(uuid);
+      const nodeTaskIds = nodePingTaskIds(
+        homepagePingLineTaskIdsByNode,
+        uuid,
+        homepageMultiPingTaskIds,
+      );
       const siteOverrides = nodePingLineOverrides(homepagePingLineOverrides, uuid);
-      const localOverrides = getPingLineOverrides(uuid);
-      const taskIds = resolveNodePingLineTaskIds(
-        resolveNodePingLineTaskIds(homepageMultiPingTaskIds, siteOverrides),
+      const localOverrides = nodePingLineOverrides(localLineOverrides, uuid);
+      const resolved = resolveNodePingLineTaskIds(
+        resolveNodePingLineTaskIds(nodeTaskIds, siteOverrides),
         localOverrides,
       );
+      const taskIds = filterEnabledPingTaskIds(resolved, listEnabledPingTaskIds(samples));
       const lines = getCachedLines(uuid, taskIds, samples, undefined, carrierNames);
       multiLines.set(uuid, lines);
     }
     return { multiLines, singleItems };
-  }, [carrierNames, homepageMultiPingTaskIds, homepagePingLineOverrides]);
+  }, [
+    pingVersion,
+    carrierNames,
+    homepageMultiPingTaskIds,
+    homepagePingLineOverrides,
+    homepagePingLineTaskIdsByNode,
+    localLineOverrides,
+  ]);
 }
 
 /**
- * 多线路模式下这台节点实际显示哪几条线路，三层叠：站点的 `homepageMultiPingTaskIds` 打底 →
+ * 多线路模式下这台节点实际显示哪几条线路，三层叠：这台节点自己的线路表
+ * （`homepagePingLineTaskIdsByNode`，没配就退回站点的 `homepageMultiPingTaskIds`）打底 →
  * 站长存到后端的逐节点换线（`homepagePingLineOverrides`）→ 本机在卡片上换过的行
  * （`pingLineOverrideStore`）。取数（上面的 `useNodePingOverviewLines`）和卡片排行
  * （`useNodeCardModel`）必须共用这一份，否则会出现「行上写着电信、画的是联通」。
- * 条数仍由站点设置决定，只能换、不能加减。
+ * 条数由这台节点自己的线路表决定（没单独配就跟站点设置一致）；换线只能改某一行的内容，不改条数。
  */
 export function useNodeMultiPingTaskIds(uuid: string): readonly number[] {
-  const { homepageMultiPingTaskIds, homepagePingLineOverrides } = useThemeSettings();
+  const {
+    homepageMultiPingTaskIds,
+    homepagePingLineOverrides,
+    homepagePingLineTaskIdsByNode,
+  } = useThemeSettings();
   const siteOverrides = nodePingLineOverrides(homepagePingLineOverrides, uuid);
   const localOverrides = useNodePingLineOverrides(uuid);
-  return useMemo(
+  const nodeTaskIds = nodePingTaskIds(
+    homepagePingLineTaskIdsByNode,
+    uuid,
+    homepageMultiPingTaskIds,
+  );
+  const resolved = useMemo(
     () =>
       resolveNodePingLineTaskIds(
-        resolveNodePingLineTaskIds(homepageMultiPingTaskIds, siteOverrides),
+        resolveNodePingLineTaskIds(nodeTaskIds, siteOverrides),
         localOverrides,
       ),
-    [homepageMultiPingTaskIds, localOverrides, siteOverrides],
+    [nodeTaskIds, localOverrides, siteOverrides],
+  );
+  // 只显示这台真正启用的线路：站长把某一路的探测目标填成 `'0'`（或压根没配）时，后端对该槽位
+  // 下发 `false`，这一行就该从卡片上消失，而不是画成一行「—」。
+  const enabledTaskIds = useEnabledPingTaskIds(uuid);
+  return useMemo(
+    () => filterEnabledPingTaskIds(resolved, enabledTaskIds),
+    [enabledTaskIds, resolved],
   );
 }
 
 const EMPTY_TASK_IDS: readonly number[] = [];
 const availableTaskIdsCache = new WeakMap<object, readonly number[]>();
+const enabledTaskIdsCache = new WeakMap<object, readonly number[]>();
+
+/**
+ * 按节点实际启用的线路过滤多线列表：
+ * - `enabledTaskIds` 为空（尚未收到样本）时原样保留 `resolved`；
+ * - 至少命中一条时按 `resolved` 顺序保留启用的线路；
+ * - 全部未命中（典型：只走中转的落地机，三网填了 `'0'`）时直接返回 `enabledTaskIds`。
+ */
+export function filterEnabledPingTaskIds(
+  resolved: readonly number[],
+  enabledTaskIds: readonly number[],
+): readonly number[] {
+  if (enabledTaskIds.length === 0) return resolved;
+  const shown = resolved.filter((taskId) => enabledTaskIds.includes(taskId));
+  if (shown.length > 0) return shown;
+  return enabledTaskIds;
+}
 
 /**
  * 这台节点有数据的线路（缓冲区里至少一个样本有值，探测失败的负值也算），按线路表顺序。
@@ -451,6 +503,32 @@ export function listAvailablePingTaskIds(
 
 export function useAvailablePingTaskIds(uuid: string, enabled = true): readonly number[] {
   return listAvailablePingTaskIds(usePingSamples(uuid, enabled));
+}
+
+/**
+ * 这台节点**当前启用**的线路：看最新一帧里哪些 `ping_*` / `loss_*` 不是 `false`（→ null）。
+ *
+ * 后端对一个没配探测目标的槽位下发 `false`（→ null），站长把某一路的探测目标填成 `'0'`
+ * 也是同一个结果。这类行画出来只会是「无样本」，所以卡片干脆不显示它。
+ */
+export function listEnabledPingTaskIds(
+  samples: readonly PingLiveSample[],
+): readonly number[] {
+  if (samples.length === 0) return EMPTY_TASK_IDS;
+  const cached = enabledTaskIdsCache.get(samples);
+  if (cached) return cached;
+  const last = samples[samples.length - 1]!;
+  const taskIds = CARRIER_TASKS.filter(
+    (task) =>
+      last.ping[task.key] != null ||
+      last.ping[LOSS_KEY_BY_CARRIER[task.key]] != null,
+  ).map((task) => task.id);
+  enabledTaskIdsCache.set(samples, taskIds);
+  return taskIds;
+}
+
+export function useEnabledPingTaskIds(uuid: string, enabled = true): readonly number[] {
+  return listEnabledPingTaskIds(usePingSamples(uuid, enabled));
 }
 
 /**

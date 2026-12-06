@@ -183,6 +183,9 @@ export function pickManagedThemeSettings(settings: ResolvedThemeSettings) {
       settings.homepageMultiPingTaskIds.length > 0
         ? settings.homepageMultiPingTaskIds
         : [...DEFAULT_HOMEPAGE_MULTI_PING_TASK_IDS],
+    // 逐节点线路表：不加进这个白名单，站长在设置页保存任何一项时都会被这份 draft 覆盖掉。
+    homepagePingLineTaskIdsByNode: settings.homepagePingLineTaskIdsByNode,
+    showTrafficQuota: settings.showTrafficQuota,
     fakePingForUnbound: settings.fakePingForUnbound,
     pingLatencyThresholds: normalizePingLatencyThresholds(settings.pingLatencyThresholds),
     pingLatencyColors: normalizePingLatencyColors(settings.pingLatencyColors),

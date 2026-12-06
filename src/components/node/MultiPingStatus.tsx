@@ -88,7 +88,12 @@ const MultiPingMetricRow = memo(function MultiPingMetricRow({
         )}
       >
         {metric === "latency" && (
-          <PingLineSwitcher uuid={uuid} slot={slot} taskName={line.taskName} />
+          <PingLineSwitcher
+            uuid={uuid}
+            slot={slot}
+            taskId={line.taskId}
+            taskName={line.taskName}
+          />
         )}
         <strong
           className={clsx(

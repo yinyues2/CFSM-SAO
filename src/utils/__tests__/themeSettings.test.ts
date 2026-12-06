@@ -130,4 +130,14 @@ describe("normalizeThemeSettings", () => {
     persistDarkBrandColor(true);
     expect(readStoredDarkBrandColor()).toBe(true);
   });
+
+  it("defaults showTrafficQuota to true and preserves homepagePingLineTaskIdsByNode", () => {
+    expect(normalizeThemeSettings({}).showTrafficQuota).toBe(true);
+    expect(normalizeThemeSettings({ showTrafficQuota: false }).showTrafficQuota).toBe(false);
+    expect(
+      normalizeThemeSettings({
+        homepagePingLineTaskIdsByNode: { "node-1": [5, 1] },
+      }).homepagePingLineTaskIdsByNode,
+    ).toEqual({ "node-1": [5, 1] });
+  });
 });

@@ -266,6 +266,13 @@ export function ServerTab({
             onPatch={patch}
           />
           <ToggleRow
+            field="showTrafficQuota"
+            title="流量阈值"
+            desc="卡片上的剩余流量数字与 18 段流量光柱，以及详情页总流量。"
+            checked={draft.showTrafficQuota}
+            onPatch={patch}
+          />
+          <ToggleRow
             field="compactShowTrafficTotal"
             title="累计流量"
             desc="在紧凑卡片中展示月度或累计总流量。"

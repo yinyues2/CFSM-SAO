@@ -12,18 +12,19 @@
 
 .sao-bg-globe-anchor {
   --bg-globe-size: clamp(620px, 88vmin, 1040px);
+  --bg-globe-bleed-left: 220px;
   position: absolute;
-  top: 52%;
-  right: calc(var(--bg-globe-size) * -0.17);
-  width: var(--bg-globe-size);
+  top: 63%;
+  right: calc(var(--bg-globe-size) * -0.10);
+  width: calc(var(--bg-globe-size) + var(--bg-globe-bleed-left));
   height: var(--bg-globe-size);
   transform: translateY(-50%);
-  opacity: 0.94;
+  opacity: 0.95;
   transition: opacity 240ms ease;
 }
 
 :root[data-appearance="dark"] .sao-bg-globe-anchor {
-  opacity: 0.96;
+  opacity: 0.98;
 }
 
 .sao-bg-globe-canvas {
@@ -32,20 +33,139 @@
   height: 100%;
 }
 
+/* GPU 合成浮标层（一行一个服务器浮标，translate3d 亚像素插值消除弧线上下抖动） */
+.sao-bg-globe-callouts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.sao-globe-callout {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transform: translate3d(-9999px, -9999px, 0);
+  backface-visibility: hidden;
+}
+
+.sao-globe-callout.is-multi {
+  padding-right: 6px;
+}
+
+.sao-globe-callout.is-multi::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  right: 2px;
+  width: 1px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--globe-marker) 42%, transparent);
+}
+
+.sao-globe-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  max-width: 214px;
+  padding: 0 8.5px;
+  border-radius: 6px;
+  border: 1px solid var(--globe-tag-border);
+  background: var(--globe-tag-bg);
+  color: var(--globe-tag-text);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 10.8px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  box-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.14);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+:root[data-appearance="dark"] .sao-globe-pill {
+  box-shadow:
+    0 3px 12px -2px rgba(0, 0, 0, 0.48),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+}
+
+.sao-globe-callout.is-multi .sao-globe-pill::after {
+  content: "";
+  position: absolute;
+  right: -5px;
+  top: 50%;
+  width: 4px;
+  height: 1px;
+  background: color-mix(in srgb, var(--globe-marker) 36%, transparent);
+}
+
+.sao-globe-pill-dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--globe-marker);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--globe-marker) 26%, transparent);
+}
+
+.sao-globe-pill.is-offline .sao-globe-pill-dot {
+  background: var(--globe-offline);
+  box-shadow: none;
+}
+
+.sao-globe-pill.is-offline {
+  opacity: 0.72;
+}
+
+.sao-globe-pill.is-overflow {
+  opacity: 0.78;
+}
+
+.sao-globe-pill-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 @media (max-width: 1023px) {
   .sao-bg-globe-anchor {
     --bg-globe-size: clamp(500px, 80vmin, 740px);
-    right: calc(var(--bg-globe-size) * -0.24);
-    opacity: 0.85;
+    --bg-globe-bleed-left: 180px;
+    right: calc(var(--bg-globe-size) * -0.20);
+    opacity: 0.86;
   }
 }
 
 @media (max-width: 639px) {
   .sao-bg-globe-anchor {
     --bg-globe-size: clamp(390px, 94vw, 520px);
-    top: 44%;
-    right: calc(var(--bg-globe-size) * -0.34);
-    opacity: 0.72;
+    --bg-globe-bleed-left: 130px;
+    top: 48%;
+    right: calc(var(--bg-globe-size) * -0.30);
+    opacity: 0.76;
+  }
+
+  .sao-globe-pill {
+    height: 17px;
+    max-width: 144px;
+    padding: 0 6.5px;
+    font-size: 9.5px;
+    gap: 5px;
+  }
+
+  .sao-globe-callout.is-multi::after {
+    top: 8.5px;
+    bottom: 8.5px;
   }
 }
 
@@ -53,6 +173,32 @@
   .sao-bg-globe-stage {
     display: none;
   }
+}
+
+/* 地球水平拖拽光标反馈（仅覆盖裸露地球背景区，不干扰卡片与控件） */
+:root.is-globe-hover {
+  cursor: grab;
+}
+
+:root.is-globe-dragging,
+:root.is-globe-dragging * {
+  cursor: grabbing !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+/* Lenis 平滑滚动协同样式 */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
 }
 
 .surface-inset {

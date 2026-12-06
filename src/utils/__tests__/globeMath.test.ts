@@ -9,6 +9,7 @@ import {
   springStep,
   wrapLon,
 } from "@/utils/globeMath";
+import { resolveGlobePlace } from "@/utils/globePlaces";
 
 describe("globeMath geometry and fleet clustering", () => {
   it("wraps longitudes strictly into [-180, 180) and guards non-finite inputs", () => {
@@ -126,5 +127,42 @@ describe("globeMath geometry and fleet clustering", () => {
       );
       expect(midRadius).toBeGreaterThan(1.04);
     }
+  });
+
+  it("resolves city, state, custom geo tags, and preserves exact card server names", () => {
+    const gz = resolveGlobePlace("CN", "Aliyun - Guangzhou");
+    expect(gz).toMatchObject({ key: "CN:guangzhou", code: "CN", precision: "city" });
+    expect(gz!.lat).toBeCloseTo(23.13, 1);
+
+    const la = resolveGlobePlace("US", "Los Angeles, California CN2");
+    expect(la).toMatchObject({ key: "US:los-angeles", code: "US", precision: "city" });
+
+    const ca = resolveGlobePlace("US", "California AT&T");
+    expect(ca).toMatchObject({ key: "US:california", code: "US", precision: "state" });
+
+    const es = resolveGlobePlace("ES", "Spain RYZEN");
+    expect(es).toMatchObject({ key: "ES", code: "ES", precision: "country" });
+
+    // Country consistency guard prevents cross-country city hijacking
+    const guard = resolveGlobePlace("US", "Tokyo-style Proxy");
+    expect(guard).toMatchObject({ key: "US", code: "US", precision: "country" });
+
+    // Explicit geo:lat,lon override takes precedence
+    const custom = resolveGlobePlace("US", "California AT&T", "home,geo:33.68,-117.83");
+    expect(custom).toMatchObject({ precision: "custom", lat: 33.68, lon: -117.83 });
+
+    const markers = buildGlobeMarkers([
+      { uuid: "1", name: "Aliyun - Guangzhou", region: "CN", online: false },
+      { uuid: "2", name: "Tencent - Guangzhou", region: "CN", online: true },
+      { uuid: "3", name: "Los Angeles TRI", region: "US", online: true },
+      { uuid: "4", name: "California AT&T", region: "US", online: true },
+      { uuid: "5", name: "Tokyo Gen 2", region: "JP", online: true },
+    ]);
+    expect(markers).toHaveLength(4);
+    const gzMarker = markers.find((m) => m.key === "CN:guangzhou");
+    expect(gzMarker?.nodes.map((n) => n.name)).toEqual([
+      "Tencent - Guangzhou",
+      "Aliyun - Guangzhou",
+    ]);
   });
 });

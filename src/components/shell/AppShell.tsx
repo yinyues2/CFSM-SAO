@@ -7,6 +7,7 @@ import { RealtimeSessionPrompt } from "./RealtimeSessionPrompt";
 import { SiteThemeSyncNotice } from "./SiteThemeSyncNotice";
 import { Spinner } from "@/components/ui/Spinner";
 import { useAppearance } from "@/hooks/useAppearance";
+import { useSmoothScroll } from "@/hooks/useSmoothScroll";
 import { useAuth } from "@/hooks/useAuth";
 import { usePublicConfig } from "@/hooks/usePublicConfig";
 import { useSiteMetadata, readStoredSiteMetadata } from "@/hooks/useSiteMetadata";
@@ -37,6 +38,7 @@ export function AppShell() {
   const themeSettings = useThemeSettings();
 
   const { pathname, search } = useLocation();
+  useSmoothScroll(`${pathname}${search}`);
   const publicConfig = usePublicConfig();
   const auth = useAuth();
 

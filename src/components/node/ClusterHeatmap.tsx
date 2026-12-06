@@ -11,6 +11,7 @@ import {
 } from "@/utils/matrixPatterns";
 import type { MatrixColorTheme, MatrixBootEffect } from "@/utils/themeSettings";
 import type { HomeNodeSummary } from "@/services/wsStore";
+import { smoothScrollToElement } from "@/services/smoothScroll";
 
 export const SAO_PIXEL_INDICES = DEFAULT_PATTERN_SET;
 
@@ -504,7 +505,7 @@ export const ClusterHeatmap = memo(function ClusterHeatmap({
   const scrollToNodeCard = (uuid: string) => {
     const el = document.getElementById(`node-card-${uuid}`);
     if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      smoothScrollToElement(el);
       el.classList.add("is-highlight-target");
       window.setTimeout(() => {
         el.classList.remove("is-highlight-target");

@@ -283,9 +283,12 @@ const SANITIZED_SUFFIX_REGEX = new RegExp(`^(.*?)(${COLOR_NAMES_PATTERN})$`, "i"
  * 3. 兼容标准尖括号语法：`VIP<red>`
  * 4. 普通纯文字标签，按线路关键词智能推断
  */
+const HIDDEN_GEO_TAG_REGEX = /(?:^|[\s;,；，|])geo:-?\d+(?:\.\d+)?[,/]-?\d+(?:\.\d+)?(?=$|[\s;,；，|])/gi;
+
 export function parseTags(raw: string | undefined | null): Array<{ label: string; color: string }> {
   if (!raw) return [];
-  return raw
+  const cleaned = raw.replace(HIDDEN_GEO_TAG_REGEX, ";");
+  return cleaned
     .split(/[;,；，]/)
     .map((s) => s.trim())
     .filter(Boolean)

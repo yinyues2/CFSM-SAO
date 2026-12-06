@@ -3,7 +3,7 @@
  * Geometry & spring primitives ported from Sa3ura/cfsm-theme-glyphscape (MIT License).
  */
 import { getCountryCodeFromRegion } from "@/utils/geo";
-import { placeOf } from "@/utils/globePlaces";
+import { resolveGlobePlace } from "@/utils/globePlaces";
 
 export interface RegionMarker {
   lon: number;
@@ -11,9 +11,20 @@ export interface RegionMarker {
   count: number;
 }
 
+export interface GlobeMarkerNode {
+  uuid: string;
+  name: string;
+  online: boolean | null;
+}
+
 export interface GlobeMarker extends RegionMarker {
+  /** Stable location key (e.g. `CN:guangzhou`, `US:los-angeles`, `ES`). */
+  key: string;
+  /** ISO 3166-1 alpha-2 country/region code. */
   code: string;
   online: number;
+  /** Individual servers mapped to this location (exact card display names). */
+  nodes: GlobeMarkerNode[];
 }
 
 export interface GlobeArc {
@@ -188,33 +199,57 @@ export function cruiseLat(regions: readonly Region[], lon: number): number {
   return weight > 0 ? clamp(sum / weight, -25, 35) : regions[0]!.lat;
 }
 
-/** Aggregate visible fleet nodes into deduplicated country markers sorted by count desc. */
+/** Aggregate visible fleet nodes into precise city/state/country markers sorted by count desc. */
 export function buildGlobeMarkers(
-  nodes: ReadonlyArray<{ region: string; online: boolean | null }>,
+  nodes: ReadonlyArray<{
+    uuid?: string;
+    name?: string;
+    region: string;
+    tags?: string;
+    public_remark?: string;
+    online: boolean | null;
+  }>,
 ): GlobeMarker[] {
-  const byCode = new Map<string, GlobeMarker>();
-  for (const node of nodes) {
-    const code = getCountryCodeFromRegion(node.region);
-    if (!code) continue;
-    const coords = placeOf(code);
-    if (!coords) continue;
-    const existing = byCode.get(code);
+  const byKey = new Map<string, GlobeMarker>();
+  for (let idx = 0; idx < nodes.length; idx += 1) {
+    const node = nodes[idx]!;
+    const regionCode = getCountryCodeFromRegion(node.region) ?? "";
+    const resolved = resolveGlobePlace(regionCode, node.name, node.tags, node.public_remark);
+    if (!resolved) continue;
     const isOnline = node.online === true ? 1 : 0;
+    const displayName = node.name?.trim() || "";
+    const markerNode: GlobeMarkerNode | null = displayName
+      ? {
+          uuid: node.uuid || `${resolved.key}:${idx}`,
+          name: displayName,
+          online: node.online,
+        }
+      : null;
+
+    const existing = byKey.get(resolved.key);
     if (existing) {
       existing.count += 1;
       existing.online += isOnline;
+      if (markerNode) existing.nodes.push(markerNode);
     } else {
-      byCode.set(code, {
-        code,
-        lat: coords[0],
-        lon: coords[1],
+      byKey.set(resolved.key, {
+        key: resolved.key,
+        code: resolved.code,
+        lat: resolved.lat,
+        lon: resolved.lon,
         count: 1,
         online: isOnline,
+        nodes: markerNode ? [markerNode] : [],
       });
     }
   }
-  return Array.from(byCode.values()).sort(
-    (left, right) => right.count - left.count || left.code.localeCompare(right.code),
+  const markers = Array.from(byKey.values());
+  for (const marker of markers) {
+    // Keep online servers listed first while preserving stable dashboard order within each status.
+    marker.nodes.sort((a, b) => Number(b.online === true) - Number(a.online === true));
+  }
+  return markers.sort(
+    (left, right) => right.count - left.count || left.key.localeCompare(right.key),
   );
 }
 
@@ -350,7 +385,7 @@ export function buildGlobeArcs(markers: readonly GlobeMarker[]): GlobeArc[] {
     const from = active[pair.i]!;
     const to = active[pair.j]!;
     return {
-      id: `${from.code}-${to.code}`,
+      id: `${from.key}-${to.key}`,
       from,
       to,
       angle: pair.angle,

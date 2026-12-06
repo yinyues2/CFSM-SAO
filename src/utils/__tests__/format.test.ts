@@ -213,6 +213,10 @@ describe("parseTags", () => {
     expect(parseTags("CN2-GIA")).toEqual([{ label: "CN2-GIA", color: "blue" }]);
     expect(parseTags("4837")).toEqual([{ label: "4837", color: "green" }]);
     expect(parseTags("Random")).toEqual([{ label: "Random", color: "gray" }]);
+    expect(parseTags("CN2GIA;geo:33.68,-117.83;4837")).toEqual([
+      { label: "CN2GIA", color: "blue" },
+      { label: "4837", color: "green" },
+    ]);
   });
 });
 

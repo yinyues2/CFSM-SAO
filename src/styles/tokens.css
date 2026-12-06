@@ -163,6 +163,9 @@
   --globe-marker: var(--theme-accent, #059669);
   --globe-arc: var(--theme-accent, #059669);
   --globe-offline: #94a3b8;
+  --globe-tag-bg: rgba(255, 255, 255, 0.90);
+  --globe-tag-border: rgba(15, 23, 42, 0.14);
+  --globe-tag-text: #0f172a;
 
   --canvas-glow: none;
 }
@@ -305,6 +308,9 @@
   --globe-marker: var(--theme-accent, #10b981);
   --globe-arc: var(--theme-accent, #10b981);
   --globe-offline: #64748b;
+  --globe-tag-bg: rgba(10, 14, 22, 0.85);
+  --globe-tag-border: rgba(226, 232, 240, 0.18);
+  --globe-tag-text: #f1f5f9;
 
   --canvas-glow: none;
 }

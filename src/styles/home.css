@@ -3643,6 +3643,8 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  width: fit-content;
+  max-width: 100%;
 }
 
 .mao-section-title {

@@ -33,13 +33,13 @@
   ```text
   https://github.com/yinyues2/CFSM-SAO/tree/dist
   ```
-* **锁定当前稳定版 `v2.5.1.7`（防 CDN 缓存）**：
+* **锁定当前稳定版 `v2.5.1.8`（防 CDN 缓存）**：
   ```text
-  https://github.com/yinyues2/CFSM-SAO/tree/10d6171c9f3b68ae489da32543009d24d2a6c1b4
+  https://github.com/yinyues2/CFSM-SAO/tree/8b945294e58fef2397b5952c21e38c722624ec93
   ```
-* **离线压缩包**：前往 [Releases](https://github.com/yinyues2/CFSM-SAO/releases) 下载 `CFSM-SAO-v2.5.1.7.zip`。
+* **离线压缩包**：前往 [Releases](https://github.com/yinyues2/CFSM-SAO/releases) 下载 `CFSM-SAO-v2.5.1.8.zip`。
 
-### ✨ 本分支新增特性（v2.5.1.7）
+### ✨ 本分支新增特性（v2.5.1.8）
 
 * **交互式 3D 点阵背景地球**：立体球面光照、大气 Fresnel 光晕、经纬网格、洲际大圆弧动态数据光束、在线脉冲信标与 GPU 合成磨砂浮标（一行一节点名、自动防重叠、地平线平滑淡入）。
 * **水平阻尼拖拽、置顶渐显与强光效**：支持桌面端鼠标与移动端触控纯水平旋转及松手长尾惯性滑行（严格锁定纬度、不干扰竖向滚动与卡片/图表交互）；拖动地球时平滑渐显置顶到最顶层并激发多层大气日冕与信标强光效（松手后强光效延续 2 秒再平滑恢复，5 秒未继续拖动自动渐隐回落背景层）；无视 Windows 性能模式 / 移动端减弱动态效果导致的动画冻结，移动端自动降低浮标合成与点阵绘制开销以保障 60/120Hz 滚动流畅度。
@@ -251,8 +251,8 @@ SAO 主题已上架三端各自的主题生态，均提供便捷的一键安装�
 * **方式一：使用本分支增强版（带 3D 地球与 Lenis 滚轮）**  
   在 CFSM 后台主题设置中填入自定义主题地址：
   - 追踪最新构建版：`https://github.com/yinyues2/CFSM-SAO/tree/dist`
-  - 锁定 `v2.5.1.7` 稳定版：`https://github.com/yinyues2/CFSM-SAO/tree/10d6171c9f3b68ae489da32543009d24d2a6c1b4`
-  - 离线包：前往 [Releases](https://github.com/yinyues2/CFSM-SAO/releases) 下载 `CFSM-SAO-v2.5.1.7.zip`
+  - 锁定 `v2.5.1.8` 稳定版：`https://github.com/yinyues2/CFSM-SAO/tree/8b945294e58fef2397b5952c21e38c722624ec93`
+  - 离线包：前往 [Releases](https://github.com/yinyues2/CFSM-SAO/releases) 下载 `CFSM-SAO-v2.5.1.8.zip`
 * **方式二：使用上游原版主题**  
   登录 CFSM 后台前往「主题商店」搜索 **SAO**，或填入 `https://github.com/WAOR/CFSM-SAO/tree/dist`。
 

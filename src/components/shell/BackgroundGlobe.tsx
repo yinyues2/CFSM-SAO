@@ -154,7 +154,7 @@ const MAX_CALLOUT_ROWS = 6;
 /** Idle time after drag release before elevated overlay smoothly fades back out. */
 export const GLOBE_ELEVATE_IDLE_MS = 5000;
 /** GPU opacity fade-out duration (ms) on the top overlay before halting mirror blits. */
-export const GLOBE_RESTORE_FADE_MS = 460;
+export const GLOBE_RESTORE_FADE_MS = 1400;
 /** Prolonged strong-glow duration (ms) after drag release before easing back to resting glow. */
 export const GLOBE_GLOW_HOLD_MS = 2000;
 

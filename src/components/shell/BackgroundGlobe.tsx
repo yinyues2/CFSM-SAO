@@ -27,6 +27,9 @@ import {
  * graticule, elevated intercontinental great-circle data arcs, layered luminous beacons,
  * GPU-composited per-server floating callout pills, and damped horizontal-only spin & glide.
  *
+ * Always animates while the tab is visible (matching domain.asrootu.si's ambient canvas policy so
+ * Windows performance presets or mobile reduced-motion toggles never freeze the globe).
+ *
  * Passively reads `wsStore` snapshots without calling `retainStore()` so private or
  * verification-gated routes never trigger unauthorized API/WS traffic.
  */
@@ -51,16 +54,19 @@ function isLand(lat: number, lon: number): number {
   return (landBitmask[k >> 3]! >> (7 - (k & 7))) & 1;
 }
 
-/** Fine angular spacing (degrees) for crisp high-density halftone land on an enlarged sphere. */
-const SPACING = 1.85;
+/** Fine angular spacing (degrees) on desktop vs lighter density on compact mobile viewports. */
+const SPACING_DESKTOP = 1.85;
+const SPACING_COMPACT = 2.35;
+const COMPACT_GLOBE_THRESHOLD = 540;
 
-let cachedLandDots: Float32Array | null = null;
-function getLandDots(): Float32Array {
-  if (cachedLandDots) return cachedLandDots;
+let cachedLandDotsDesktop: Float32Array | null = null;
+let cachedLandDotsCompact: Float32Array | null = null;
+
+function buildLandDots(spacing: number): Float32Array {
   const out: number[] = [];
   let row = 0;
-  for (let lat = -82; lat <= 82; lat += SPACING, row += 1) {
-    const count = Math.max(1, Math.round((360 * Math.cos(lat * RAD)) / SPACING));
+  for (let lat = -82; lat <= 82; lat += spacing, row += 1) {
+    const count = Math.max(1, Math.round((360 * Math.cos(lat * RAD)) / spacing));
     for (let i = 0; i < count; i += 1) {
       const lon = -180 + ((i + (row % 2) * 0.5) * 360) / count;
       if (!isLand(lat, lon)) continue;
@@ -71,8 +77,16 @@ function getLandDots(): Float32Array {
       );
     }
   }
-  cachedLandDots = new Float32Array(out);
-  return cachedLandDots;
+  return new Float32Array(out);
+}
+
+function getLandDots(compact: boolean): Float32Array {
+  if (compact) {
+    cachedLandDotsCompact ??= buildLandDots(SPACING_COMPACT);
+    return cachedLandDotsCompact;
+  }
+  cachedLandDotsDesktop ??= buildLandDots(SPACING_DESKTOP);
+  return cachedLandDotsDesktop;
 }
 
 interface GraticuleLine {
@@ -134,10 +148,10 @@ const MAX_GLIDE_DEG = 220;
 const MAX_CALLOUT_ROWS = 6;
 
 /**
- * Foreground controls, cards, charts, modals, and text headings that must keep
- * native pointer behavior and never start a background globe drag.
+ * Foreground controls, cards, charts, modals, and interactive containers that must keep
+ * native pointer/touch behavior and never start a background globe drag.
  */
-const NON_DRAG_SELECTOR = [
+const NON_DRAG_INTERACTIVE_SELECTOR = [
   "a",
   "button",
   "input",
@@ -163,9 +177,6 @@ const NON_DRAG_SELECTOR = [
   ".mao-stat-card",
   ".mao-cluster-tilted-card",
   ".mao-hero-side",
-  ".mao-hero-greeting",
-  ".mao-hero-subtitle",
-  ".mao-section-title-wrap",
   ".mao-badge",
   ".home-group-tabs",
   ".home-region-chip",
@@ -181,11 +192,23 @@ const NON_DRAG_SELECTOR = [
   ".instance-chart-controls",
   ".assets-hero",
   ".assets-table-wrap",
+  "canvas",
+  ".mao-realtime-chart-canvas-wrap",
   ".uplot",
   ".u-over",
   ".u-wrap",
   ".home-sort-modal",
   ".draggable-cost-ball",
+].join(",");
+
+/**
+ * Non-interactive display headings: preserve mouse text selection on desktop while letting
+ * horizontal touch swipes on compact mobile screens spin the exposed background globe.
+ */
+const NON_DRAG_MOUSE_TEXT_SELECTOR = [
+  ".mao-hero-greeting",
+  ".mao-hero-subtitle",
+  ".mao-section-title-wrap",
 ].join(",");
 
 interface GlobeColors {
@@ -343,13 +366,7 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const points = getLandDots();
     const graticule = getGraticuleLines();
-    const reducedQuery =
-      typeof window.matchMedia === "function"
-        ? window.matchMedia("(prefers-reduced-motion: reduce)")
-        : null;
-    const isReduced = () => reducedQuery?.matches === true;
 
     const view = { lon: 126, lat: 50, size: 0, width: 0, fleet: "" };
     let goal: { lon: number; lat: number; omega: number } | null = null;
@@ -358,7 +375,6 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
     let colors = readGlobeColors(canvas);
     let raf = 0;
     let last = performance.now();
-    let inView = true;
     let pageVisible =
       typeof document === "undefined" || document.visibilityState !== "hidden";
 
@@ -425,20 +441,52 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       return { hit: dist <= r * 1.08, r };
     };
 
-    const isBlockedTarget = (target: EventTarget | null): boolean => {
+    const isBlockedTarget = (target: EventTarget | null, pointerType: string): boolean => {
       if (!(target instanceof Element)) return true;
-      return target.closest(NON_DRAG_SELECTOR) !== null;
+      if (target.closest(NON_DRAG_INTERACTIVE_SELECTOR) !== null) return true;
+      if (pointerType !== "touch" && target.closest(NON_DRAG_MOUSE_TEXT_SELECTOR) !== null) {
+        return true;
+      }
+      return false;
     };
 
     const BUCKETS = 16;
-    const maxDots = points.length / 3;
-    const bucketBuf = Array.from({ length: BUCKETS }, () => new Float32Array(maxDots * 3));
+    let bucketCapacity = 0;
+    let bucketBuf: Float32Array[] = [];
     const bucketLen = new Int32Array(BUCKETS);
+    const ensureBucketCapacity = (dotCount: number) => {
+      if (dotCount <= bucketCapacity) return;
+      bucketCapacity = dotCount;
+      bucketBuf = Array.from({ length: BUCKETS }, () => new Float32Array(dotCount * 3));
+    };
+
     // Reusable scratch buffers for arc projection (zero per-frame allocations).
     const MAX_ARC_PTS = 64;
     const arcProjX = new Float32Array(MAX_ARC_PTS);
     const arcProjY = new Float32Array(MAX_ARC_PTS);
     const arcVis = new Float32Array(MAX_ARC_PTS);
+
+    // Pre-rendered offscreen radial glow sprites keyed by color (zero per-frame gradient allocs).
+    const bloomSpriteCache = new Map<string, HTMLCanvasElement>();
+    const getBloomSprite = (color: string): HTMLCanvasElement | null => {
+      const cached = bloomSpriteCache.get(color);
+      if (cached) return cached;
+      if (typeof document === "undefined") return null;
+      const spr = document.createElement("canvas");
+      const dim = 64;
+      spr.width = dim;
+      spr.height = dim;
+      const sctx = spr.getContext("2d");
+      if (!sctx) return null;
+      const half = dim / 2;
+      const grad = sctx.createRadialGradient(half, half, half * 0.06, half, half, half);
+      grad.addColorStop(0, color);
+      grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      sctx.fillStyle = grad;
+      sctx.fillRect(0, 0, dim, dim);
+      bloomSpriteCache.set(color, spr);
+      return spr;
+    };
 
     // Persistent per-marker smoothed vertical separation offset (exact non-overshooting Gauss-Seidel).
     const calloutSepY = new Map<string, number>();
@@ -462,7 +510,7 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
         steadyLat = steadyFleetLat(current);
         const primary = regions[0];
         if (primary) {
-          if (!view.fleet || isReduced()) {
+          if (!view.fleet) {
             if (!drag.active && !drag.glideActive) {
               view.lon = primary.lon;
               view.lat = steadyLat;
@@ -583,8 +631,14 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
 
         // GPU subpixel-composited transform eliminates vertical text hinting shimmer along arcs.
         item.el.style.transform = `translate3d(${drawX.toFixed(3)}px, ${drawY.toFixed(3)}px, 0)`;
-        item.el.style.opacity = vis.toFixed(3);
-        item.el.style.zIndex = String(Math.round(b.z * 100));
+        const nextOpacity = vis.toFixed(3);
+        if (item.el.style.opacity !== nextOpacity) {
+          item.el.style.opacity = nextOpacity;
+        }
+        const nextZ = String(Math.round(b.z * 100));
+        if (item.el.style.zIndex !== nextZ) {
+          item.el.style.zIndex = nextZ;
+        }
 
         if (vis <= 0.01) continue;
 
@@ -620,6 +674,10 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       const cx = canvasW - size / 2;
       const cy = size / 2;
       const scale = clamp(r / 240, 0.72, 1.55);
+      const compact = size <= COMPACT_GLOBE_THRESHOLD;
+      const spacing = compact ? SPACING_COMPACT : SPACING_DESKTOP;
+      const points = getLandDots(compact);
+      ensureBucketCapacity(points.length / 3);
 
       ctx.clearRect(0, 0, canvasW, size);
 
@@ -725,7 +783,7 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       ctx.globalAlpha = 1;
 
       // High-density batched dot-matrix continents
-      const dot = Math.max(0.85, r * SPACING * RAD * 0.3);
+      const dot = Math.max(0.85, r * spacing * RAD * 0.3);
       bucketLen.fill(0);
       const baseAlpha = colors.dark ? 0.17 : 0.16;
       const litScale = colors.dark ? 0.62 : 0.52;
@@ -778,7 +836,6 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
 
       // Elevated intercontinental great-circle arcs + calm flowing data pulse
       const { markers: currentMarkers, arcs: currentArcs } = liveDataRef.current;
-      const reduced = isReduced();
       if (currentArcs.length > 0) {
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
@@ -831,7 +888,7 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
           ctx.stroke();
 
           // Flowing packet comet along the arc
-          if (!reduced && count >= 4) {
+          if (count >= 4) {
             const h = stableHash(arc.id);
             const period = 4600 + h * 2200;
             const headPos = ((now / period + h) % 1) * (count - 1);
@@ -898,29 +955,32 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
         const color = m.online > 0 ? colors.marker : colors.offline;
 
         if (m.online > 0) {
-          // Soft stationary bloom halo around the beacon
+          // Soft stationary bloom halo around the beacon (cached offscreen sprite)
           const bloomR = bead * (3.6 + density * 0.9);
-          const bloom = ctx.createRadialGradient(sx, sy, bead * 0.2, sx, sy, bloomR);
-          bloom.addColorStop(0, color);
-          bloom.addColorStop(1, "rgba(0, 0, 0, 0)");
           ctx.globalAlpha = near * (colors.dark ? 0.34 : 0.3);
-          ctx.fillStyle = bloom;
-          ctx.beginPath();
-          ctx.arc(sx, sy, bloomR, 0, Math.PI * 2);
-          ctx.fill();
+          const sprite = getBloomSprite(color);
+          if (sprite) {
+            ctx.drawImage(sprite, sx - bloomR, sy - bloomR, bloomR * 2, bloomR * 2);
+          } else {
+            const bloom = ctx.createRadialGradient(sx, sy, bead * 0.2, sx, sy, bloomR);
+            bloom.addColorStop(0, color);
+            bloom.addColorStop(1, "rgba(0, 0, 0, 0)");
+            ctx.fillStyle = bloom;
+            ctx.beginPath();
+            ctx.arc(sx, sy, bloomR, 0, Math.PI * 2);
+            ctx.fill();
+          }
 
           // Calm staggered double pulse wave
-          if (!reduced) {
-            const basePhase = stableHash(m.key);
-            for (let wave = 0; wave < 2; wave += 1) {
-              const t = (now / 3200 + basePhase + wave * 0.5) % 1;
-              ctx.globalAlpha = (1 - t) * (1 - t) * (colors.dark ? 0.44 : 0.38) * near;
-              ctx.strokeStyle = color;
-              ctx.lineWidth = Math.max(1, 1.05 * scale);
-              ctx.beginPath();
-              ctx.arc(sx, sy, bead + (1.4 + t * (14 + density * 5)) * scale, 0, Math.PI * 2);
-              ctx.stroke();
-            }
+          const basePhase = stableHash(m.key);
+          for (let wave = 0; wave < 2; wave += 1) {
+            const t = (now / 3200 + basePhase + wave * 0.5) % 1;
+            ctx.globalAlpha = (1 - t) * (1 - t) * (colors.dark ? 0.44 : 0.38) * near;
+            ctx.strokeStyle = color;
+            ctx.lineWidth = Math.max(1, 1.05 * scale);
+            ctx.beginPath();
+            ctx.arc(sx, sy, bead + (1.4 + t * (14 + density * 5)) * scale, 0, Math.PI * 2);
+            ctx.stroke();
           }
         }
 
@@ -954,14 +1014,13 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       }
     };
 
-    const canAnimate = () =>
-      inView && pageVisible && (!isReduced() || drag.active || drag.glideActive);
+    const canAnimate = () => pageVisible && view.size >= 40;
 
     const tick = (now: number) => {
       raf = 0;
+      if (!canAnimate()) return;
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
-      if (!inView || !pageVisible || !view.size) return;
 
       syncFleet();
 
@@ -1006,7 +1065,7 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
           spin = { lon: 0, lat: 0 };
           goal = null;
         }
-      } else if (!isReduced()) {
+      } else {
         // Pure horizontal ambient drift around steady fleet latitude (zero vertical bobbing).
         spin.lon += (CRUISE_SPEED - spin.lon) * (1 - Math.exp(-dt * 2.2));
         view.lon = wrapLon(view.lon + spin.lon * dt);
@@ -1035,18 +1094,44 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
         }
       } else {
         stopLoop();
-        if (inView && pageVisible && view.size) {
-          syncFleet();
-          draw(performance.now(), 0);
-        }
       }
     };
 
-    // Horizontal-only globe pointer interaction (strictly ignores vertical tilt)
+    // Horizontal-only globe pointer & touch interaction (strictly ignores vertical tilt)
+    const activateHorizontalDrag = (clientX: number) => {
+      drag.active = true;
+      drag.startX = clientX;
+      drag.lastX = clientX;
+      drag.lastT = performance.now();
+      drag.anchorLon = view.lon;
+      drag.dragCurLon = view.lon;
+      drag.dragToLon = view.lon;
+      setGlobeDraggingClass(true);
+      window.getSelection?.()?.removeAllRanges?.();
+      ensureRunning();
+    };
+
+    const updateHorizontalDrag = (clientX: number) => {
+      const now = performance.now();
+      const dxStep = clientX - drag.lastX;
+      if (dxStep !== 0) {
+        const dtMs = Math.max(1, now - drag.lastT);
+        if (dtMs > 120) {
+          drag.velPxPerMs = 0;
+        } else {
+          drag.velPxPerMs = drag.velPxPerMs * 0.7 + (dxStep / dtMs) * 0.3;
+        }
+        drag.lastX = clientX;
+        drag.lastT = now;
+      }
+      // Strictly horizontal: only delta X adjusts longitude; vertical movement is ignored.
+      drag.dragToLon = drag.anchorLon - (clientX - drag.startX) * drag.degPerPx;
+    };
+
     const onPointerDown = (e: PointerEvent) => {
-      if (drag.down || !inView || !pageVisible) return;
+      if (drag.down || !pageVisible) return;
       if (e.pointerType === "mouse" && e.button !== 0) return;
-      if (isBlockedTarget(e.target)) return;
+      if (isBlockedTarget(e.target, e.pointerType)) return;
       refreshCanvasRect();
       const { hit, r } = isInsideGlobeDisk(e.clientX, e.clientY);
       if (!hit) return;
@@ -1071,8 +1156,8 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
 
     const onPointerMove = (e: PointerEvent) => {
       if (!drag.down) {
-        if (e.pointerType === "mouse" && inView && pageVisible) {
-          const hit = !isBlockedTarget(e.target) && isInsideGlobeDisk(e.clientX, e.clientY).hit;
+        if (e.pointerType === "mouse" && pageVisible) {
+          const hit = !isBlockedTarget(e.target, "mouse") && isInsideGlobeDisk(e.clientX, e.clientY).hit;
           setGlobeHover(hit);
         }
         return;
@@ -1101,35 +1186,10 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
         }
 
         // Lock into horizontal drag starting cleanly from activation point (zero threshold jump)
-        drag.active = true;
-        drag.startX = e.clientX;
-        drag.lastX = e.clientX;
-        drag.lastT = performance.now();
-        drag.anchorLon = view.lon;
-        drag.dragCurLon = view.lon;
-        drag.dragToLon = view.lon;
-        setGlobeDraggingClass(true);
-        window.getSelection?.()?.removeAllRanges?.();
-        ensureRunning();
+        activateHorizontalDrag(e.clientX);
       }
 
-      const now = performance.now();
-      const dtMs = Math.max(1, now - drag.lastT);
-      if (dtMs > 120) {
-        drag.velPxPerMs = 0;
-      } else {
-        drag.velPxPerMs = drag.velPxPerMs * 0.7 + ((e.clientX - drag.lastX) / dtMs) * 0.3;
-      }
-      drag.lastX = e.clientX;
-      drag.lastT = now;
-      // Strictly horizontal: only delta X adjusts longitude; vertical movement is ignored.
-      drag.dragToLon = drag.anchorLon - (e.clientX - drag.startX) * drag.degPerPx;
-
-      if (isReduced()) {
-        drag.dragCurLon = drag.dragToLon;
-        view.lon = wrapLon(drag.dragCurLon);
-        draw(now, 0);
-      }
+      updateHorizontalDrag(e.clientX);
     };
 
     const endDrag = (e?: Event) => {
@@ -1143,19 +1203,48 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
 
       if (wasActive) {
         drag.suppressClickUntil = performance.now() + 90;
-        if (!isReduced()) {
-          const idleMs = performance.now() - drag.lastT;
-          const releaseVel = idleMs > 90 ? 0 : drag.velPxPerMs;
-          const projectedDeg = clamp(
-            -releaseVel * GLIDE_PROJECTION_MS * drag.degPerPx,
-            -MAX_GLIDE_DEG,
-            MAX_GLIDE_DEG,
-          );
-          drag.glideCurLon = drag.dragCurLon;
-          drag.glideToLon = drag.dragToLon + projectedDeg;
-          drag.glideActive = Math.abs(drag.glideToLon - drag.glideCurLon) > 0.08;
-          ensureRunning();
+        const idleMs = performance.now() - drag.lastT;
+        const releaseVel = idleMs > 90 ? 0 : drag.velPxPerMs;
+        const projectedDeg = clamp(
+          -releaseVel * GLIDE_PROJECTION_MS * drag.degPerPx,
+          -MAX_GLIDE_DEG,
+          MAX_GLIDE_DEG,
+        );
+        drag.glideCurLon = drag.dragCurLon;
+        drag.glideToLon = drag.dragToLon + projectedDeg;
+        drag.glideActive = Math.abs(drag.glideToLon - drag.glideCurLon) > 0.08;
+        ensureRunning();
+      }
+    };
+
+    // Non-passive touchmove only prevents browser pan/cancel AFTER horizontal spin intent locks in;
+    // vertical swipes and pinch-zoom immediately yield to native mobile scrolling.
+    const onTouchMove = (e: TouchEvent) => {
+      if (!drag.down || drag.pointerType !== "touch") return;
+      if (e.touches.length !== 1) {
+        endDrag();
+        return;
+      }
+      const touch = e.touches[0]!;
+      if (!drag.active) {
+        const dx = touch.clientX - drag.startX;
+        const dy = touch.clientY - drag.startY;
+        if (Math.hypot(dx, dy) < 6) return;
+        if (Math.abs(dy) >= Math.abs(dx) * 0.8) {
+          drag.down = false;
+          drag.pointerId = -1;
+          return;
         }
+        if (Math.abs(dx) <= Math.abs(dy) * 1.25) return;
+        activateHorizontalDrag(touch.clientX);
+      }
+      if (e.cancelable) e.preventDefault();
+      updateHorizontalDrag(touch.clientX);
+    };
+
+    const onTouchEnd = () => {
+      if (drag.down && drag.pointerType === "touch") {
+        endDrag();
       }
     };
 
@@ -1174,8 +1263,9 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
     const refreshTheme = () => {
       colors = readGlobeColors(canvas);
       cachedGrad = null;
-      if (inView && pageVisible && view.size) {
+      if (canAnimate()) {
         draw(performance.now(), 0);
+        ensureRunning();
       }
     };
 
@@ -1185,26 +1275,30 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       const size = Math.floor(canvas.clientHeight);
       const cssW = Math.floor(canvas.clientWidth);
       if (size < 40 || cssW < 40) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const maxDpr = size <= COMPACT_GLOBE_THRESHOLD ? 1.5 : 2;
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
       const w = Math.round(cssW * dpr);
       const h = Math.round(size * dpr);
-      if (view.size === size && view.width === cssW && canvas.width === w && canvas.height === h) {
-        return;
+      const sizeChanged =
+        view.size !== size || view.width !== cssW || canvas.width !== w || canvas.height !== h;
+      if (sizeChanged) {
+        view.size = size;
+        view.width = cssW;
+        canvas.width = w;
+        canvas.height = h;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        cachedGrad = null;
+        syncFleet();
+        if (pageVisible) draw(performance.now(), 0);
       }
-      view.size = size;
-      view.width = cssW;
-      canvas.width = w;
-      canvas.height = h;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      cachedGrad = null;
-      syncFleet();
-      if (inView && pageVisible) draw(performance.now(), 0);
+      ensureRunning();
     };
 
     redrawRef.current = () => {
       syncFleet();
-      if (inView && pageVisible && view.size) {
+      if (canAnimate()) {
         draw(performance.now(), 0);
+        ensureRunning();
       }
     };
 
@@ -1216,20 +1310,12 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("pointerup", endDrag);
     window.addEventListener("pointercancel", endDrag);
+    window.addEventListener("touchmove", onTouchMove, { passive: false });
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
+    window.addEventListener("touchcancel", onTouchEnd, { passive: true });
     window.addEventListener("blur", onMouseLeaveRoot);
     document.documentElement.addEventListener("mouseleave", onMouseLeaveRoot);
     document.addEventListener("click", onClickCapture, true);
-
-    const intersectionObserver =
-      typeof IntersectionObserver !== "undefined"
-        ? new IntersectionObserver((entries) => {
-            const entry = entries[0];
-            if (!entry) return;
-            inView = entry.isIntersecting;
-            ensureRunning();
-          })
-        : null;
-    intersectionObserver?.observe(canvas);
 
     const onVisibility = () => {
       pageVisible = document.visibilityState !== "hidden";
@@ -1237,11 +1323,6 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       ensureRunning();
     };
     document.addEventListener("visibilitychange", onVisibility);
-
-    const onReducedChange = () => {
-      ensureRunning();
-    };
-    reducedQuery?.addEventListener?.("change", onReducedChange);
 
     const themeObserver =
       typeof MutationObserver !== "undefined"
@@ -1266,7 +1347,10 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
     document.fonts?.ready?.then(() => {
       if (disposed) return;
       measureCalloutDims();
-      if (inView && pageVisible && view.size) draw(performance.now(), 0);
+      if (canAnimate()) {
+        draw(performance.now(), 0);
+        ensureRunning();
+      }
     });
 
     return () => {
@@ -1276,18 +1360,19 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       setGlobeHover(false);
       setGlobeDraggingClass(false);
       resizeObserver?.disconnect();
-      intersectionObserver?.disconnect();
       themeObserver?.disconnect();
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", endDrag);
       window.removeEventListener("pointercancel", endDrag);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("touchcancel", onTouchEnd);
       window.removeEventListener("blur", onMouseLeaveRoot);
       document.documentElement.removeEventListener("mouseleave", onMouseLeaveRoot);
       document.removeEventListener("click", onClickCapture, true);
       document.removeEventListener("visibilitychange", onVisibility);
-      reducedQuery?.removeEventListener?.("change", onReducedChange);
     };
   }, []);
 

@@ -150,7 +150,7 @@
   .sao-bg-globe-anchor {
     --bg-globe-size: clamp(390px, 94vw, 520px);
     --bg-globe-bleed-left: 130px;
-    top: 48%;
+    top: 38%;
     right: calc(var(--bg-globe-size) * -0.30);
     opacity: 0.76;
   }
@@ -161,11 +161,30 @@
     padding: 0 6.5px;
     font-size: 9.5px;
     gap: 5px;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(255, 255, 255, 0.94);
+  }
+
+  :root[data-appearance="dark"] .sao-globe-pill {
+    background: rgba(12, 16, 26, 0.90);
   }
 
   .sao-globe-callout.is-multi::after {
     top: 8.5px;
     bottom: 8.5px;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .sao-globe-pill {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(255, 255, 255, 0.94);
+  }
+
+  :root[data-appearance="dark"] .sao-globe-pill {
+    background: rgba(12, 16, 26, 0.90);
   }
 }
 
@@ -193,6 +212,7 @@ html.lenis body {
   height: auto;
 }
 
+html.lenis,
 .lenis.lenis-smooth {
   scroll-behavior: auto !important;
 }

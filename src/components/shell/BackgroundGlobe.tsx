@@ -442,9 +442,9 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       clearElevateTimers();
       if (elevState === "resting") {
         elevState = "elevated";
-        // Seed initial opacity matching frosted visibility behind cards so z-index lift fades cleanly.
+        // Seed initial opacity matching frosted visibility behind cards (~24%) so z-index lift fades cleanly.
         stage.style.transition = "none";
-        stage.style.opacity = "0.18";
+        stage.style.opacity = "0.24";
         stage.classList.remove("is-restoring");
         stage.classList.add("is-elevated");
         void stage.offsetWidth;
@@ -472,13 +472,12 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
         restoreFadeTimer = window.setTimeout(() => {
           restoreFadeTimer = 0;
           elevState = "resting";
-          // Swap back to z-index: -1 while invisible at opacity 0, then fade back into background layer.
+          // At opacity 0.24 on z-index 150, alpha over frosted cards matches z-index -1 at opacity 1:
+          // hand back directly without ever dropping to opacity 0 or vanishing.
           stage.style.transition = "none";
-          stage.style.opacity = "0";
           stage.classList.remove("is-elevated", "is-restoring");
           void stage.offsetWidth;
           stage.style.transition = "";
-          stage.style.opacity = "";
         }, GLOBE_RESTORE_FADE_MS);
       }, GLOBE_ELEVATE_IDLE_MS);
     };

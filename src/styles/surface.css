@@ -12,7 +12,7 @@
   transition: opacity 380ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* 拖动地球时渐显置顶到最顶层，5s 未拖动后经 is-restoring 渐隐无缝回落背景层 */
+/* 拖动地球时渐显置顶到最顶层，5s 未拖动后经 is-restoring 对称渐隐回落背景层（不消失） */
 .sao-bg-globe-stage.is-elevated {
   z-index: 150;
   opacity: 1;
@@ -20,28 +20,32 @@
 }
 
 .sao-bg-globe-stage.is-elevated.is-restoring {
-  opacity: 0;
-  transition: opacity 420ms cubic-bezier(0.4, 0, 0.2, 1);
+  opacity: 0.24;
+  transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sao-bg-globe-anchor {
-  --bg-globe-size: clamp(620px, 88vmin, 1040px);
+  --bg-globe-size: clamp(620px, 84vmin, 1020px);
   --bg-globe-bleed-left: 220px;
+  --bg-globe-edge-gap: clamp(18px, 3vmin, 36px);
+  --bg-globe-pad-est: clamp(24px, calc(var(--bg-globe-size) * 0.095), 78px);
+  --bg-globe-edge-offset: calc(var(--bg-globe-edge-gap) - var(--bg-globe-pad-est));
   position: absolute;
-  top: 63%;
-  right: calc(var(--bg-globe-size) * -0.10);
+  bottom: var(--bg-globe-edge-offset);
+  right: var(--bg-globe-edge-offset);
   width: calc(var(--bg-globe-size) + var(--bg-globe-bleed-left));
   height: var(--bg-globe-size);
-  transform: translateY(-50%) scale(1);
+  transform: scale(1);
+  transform-origin: calc(100% - var(--bg-globe-size) / 2) 50%;
   opacity: 0.95;
   transition:
-    opacity 380ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.sao-bg-globe-stage.is-elevated .sao-bg-globe-anchor {
+.sao-bg-globe-stage.is-elevated:not(.is-restoring) .sao-bg-globe-anchor {
   opacity: 1;
-  transform: translateY(-50%) scale(1.015);
+  transform: scale(1.015);
 }
 
 :root[data-appearance="dark"] .sao-bg-globe-anchor {
@@ -186,20 +190,28 @@
 
 @media (max-width: 1023px) {
   .sao-bg-globe-anchor {
-    --bg-globe-size: clamp(500px, 80vmin, 740px);
-    --bg-globe-bleed-left: 180px;
-    right: calc(var(--bg-globe-size) * -0.20);
+    --bg-globe-size: clamp(460px, 76vmin, 680px);
+    --bg-globe-bleed-left: 170px;
+    --bg-globe-edge-gap: clamp(14px, 2.5vmin, 26px);
     opacity: 0.86;
   }
 }
 
 @media (max-width: 639px) {
   .sao-bg-globe-anchor {
-    --bg-globe-size: clamp(390px, 94vw, 520px);
-    --bg-globe-bleed-left: 130px;
+    --bg-globe-size: clamp(340px, 88vw, 440px);
+    --bg-globe-bleed-left: 120px;
+    --bg-globe-edge-gap: 16px;
     top: 38%;
-    right: calc(var(--bg-globe-size) * -0.30);
+    bottom: auto;
+    right: var(--bg-globe-edge-offset);
+    transform: translateY(-50%) scale(1);
     opacity: 0.76;
+  }
+
+  .sao-bg-globe-stage.is-elevated:not(.is-restoring) .sao-bg-globe-anchor {
+    opacity: 1;
+    transform: translateY(-50%) scale(1.015);
   }
 
   .sao-globe-pill {

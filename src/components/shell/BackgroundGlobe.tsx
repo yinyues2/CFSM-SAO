@@ -25,10 +25,11 @@ import {
  * Land projection & Natural Earth bitmask adapted from Sa3ura/cfsm-theme-glyphscape (MIT),
  * enhanced with sculpted 3D spherical lighting, atmospheric Fresnel glow, fine cartographic
  * graticule, elevated intercontinental great-circle data arcs, layered luminous beacons,
- * GPU-composited per-server floating callout pills, and damped horizontal-only spin & glide.
+ * GPU-composited per-server floating callout pills, damped horizontal-only spin & glide,
+ * drag-triggered foreground elevation with 5s idle auto-restore, and 2s prolonged luminous boost.
  *
- * Always animates while the tab is visible (so
- * Windows performance presets or mobile reduced-motion toggles never freeze the globe).
+ * Always animates while the tab is visible (so Windows performance presets or mobile
+ * reduced-motion toggles never freeze the globe).
  *
  * Passively reads `wsStore` snapshots without calling `retainStore()` so private or
  * verification-gated routes never trigger unauthorized API/WS traffic.
@@ -146,12 +147,18 @@ const GLIDE_PROJECTION_MS = 260;
 const MAX_GLIDE_DEG = 220;
 /** Max rows per beacon before collapsing into `+N 更多`. */
 const MAX_CALLOUT_ROWS = 6;
+/** Idle time after drag release before elevated globe smoothly fades back to background layer. */
+export const GLOBE_ELEVATE_IDLE_MS = 5000;
+/** Fade-out duration (ms) on the top layer before swapping z-index back to background. */
+export const GLOBE_RESTORE_FADE_MS = 420;
+/** Prolonged strong-glow duration (ms) after drag release before easing back to resting glow. */
+export const GLOBE_GLOW_HOLD_MS = 2000;
 
 /**
- * Foreground controls, cards, charts, modals, and interactive containers that must keep
- * native pointer/touch behavior and never start a background globe drag.
+ * Top-level UI controls that always keep native pointer/touch behavior even while the globe
+ * is elevated on top of dashboard cards.
  */
-const NON_DRAG_INTERACTIVE_SELECTOR = [
+const NON_DRAG_ELEVATED_SELECTOR = [
   "a",
   "button",
   "input",
@@ -169,6 +176,17 @@ const NON_DRAG_INTERACTIVE_SELECTOR = [
   "[data-no-globe-drag]",
   ".mao-top-nav-bar",
   ".floating-controls",
+  ".ping-line-menu",
+  ".home-sort-modal",
+  ".draggable-cost-ball",
+].join(",");
+
+/**
+ * Foreground controls, cards, charts, modals, and interactive containers that must keep
+ * native pointer/touch behavior when the globe rests in the background layer.
+ */
+const NON_DRAG_INTERACTIVE_SELECTOR = [
+  NON_DRAG_ELEVATED_SELECTOR,
   ".server-card",
   ".compact-node-card",
   ".mini-node-card",
@@ -181,7 +199,6 @@ const NON_DRAG_INTERACTIVE_SELECTOR = [
   ".home-group-tabs",
   ".home-region-chip",
   ".cluster-heatmap",
-  ".ping-line-menu",
   ".site-footer",
   ".access-error-card",
   ".theme-topbar",
@@ -192,13 +209,11 @@ const NON_DRAG_INTERACTIVE_SELECTOR = [
   ".instance-chart-controls",
   ".assets-hero",
   ".assets-table-wrap",
-  "canvas",
+  "canvas:not(.sao-bg-globe-canvas)",
   ".mao-realtime-chart-canvas-wrap",
   ".uplot",
   ".u-over",
   ".u-wrap",
-  ".home-sort-modal",
-  ".draggable-cost-ball",
 ].join(",");
 
 /**
@@ -303,6 +318,7 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
   showMarkers?: boolean;
   loggedIn?: boolean;
 }) {
+  const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const calloutElsRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const calloutDimsRef = useRef<Map<string, { w: number; h: number }>>(new Map());
@@ -361,8 +377,9 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
   }, [markers, arcs]);
 
   useEffect(() => {
+    const stage = stageRef.current;
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!stage || !canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
@@ -377,6 +394,94 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
     let last = performance.now();
     let pageVisible =
       typeof document === "undefined" || document.visibilityState !== "hidden";
+
+    // Foreground elevation & prolonged luminous boost state machine (zero React re-renders).
+    let elevState: "resting" | "elevated" | "restoring" = "resting";
+    let elevMix = 0;
+    let elevateIdleTimer = 0;
+    let restoreFadeTimer = 0;
+
+    let glowTarget = 0;
+    let glowBoost = 0;
+    let glowHoldTimer = 0;
+
+    const clearElevateTimers = () => {
+      if (elevateIdleTimer) {
+        window.clearTimeout(elevateIdleTimer);
+        elevateIdleTimer = 0;
+      }
+      if (restoreFadeTimer) {
+        window.clearTimeout(restoreFadeTimer);
+        restoreFadeTimer = 0;
+      }
+    };
+
+    const clearGlowTimer = () => {
+      if (glowHoldTimer) {
+        window.clearTimeout(glowHoldTimer);
+        glowHoldTimer = 0;
+      }
+    };
+
+    const igniteStrongGlow = () => {
+      clearGlowTimer();
+      glowTarget = 1;
+      stage.classList.add("is-glow-boosted");
+    };
+
+    const scheduleGlowRecovery = () => {
+      clearGlowTimer();
+      glowHoldTimer = window.setTimeout(() => {
+        glowHoldTimer = 0;
+        glowTarget = 0;
+        stage.classList.remove("is-glow-boosted");
+      }, GLOBE_GLOW_HOLD_MS);
+    };
+
+    const enterElevatedLayer = () => {
+      clearElevateTimers();
+      if (elevState === "resting") {
+        elevState = "elevated";
+        // Seed initial opacity matching frosted visibility behind cards so z-index lift fades cleanly.
+        stage.style.transition = "none";
+        stage.style.opacity = "0.18";
+        stage.classList.remove("is-restoring");
+        stage.classList.add("is-elevated");
+        void stage.offsetWidth;
+        stage.style.transition = "";
+        stage.style.opacity = "";
+        document.documentElement.classList.add("is-globe-elevated");
+      } else if (elevState === "restoring") {
+        // Seamlessly reverse an in-progress fade-out right back to full elevated opacity.
+        elevState = "elevated";
+        stage.classList.remove("is-restoring");
+        document.documentElement.classList.add("is-globe-elevated");
+      }
+    };
+
+    const scheduleElevateRestore = () => {
+      clearElevateTimers();
+      if (elevState === "resting") return;
+      elevateIdleTimer = window.setTimeout(() => {
+        elevateIdleTimer = 0;
+        if (elevState !== "elevated") return;
+        elevState = "restoring";
+        stage.classList.add("is-restoring");
+        document.documentElement.classList.remove("is-globe-elevated");
+
+        restoreFadeTimer = window.setTimeout(() => {
+          restoreFadeTimer = 0;
+          elevState = "resting";
+          // Swap back to z-index: -1 while invisible at opacity 0, then fade back into background layer.
+          stage.style.transition = "none";
+          stage.style.opacity = "0";
+          stage.classList.remove("is-elevated", "is-restoring");
+          void stage.offsetWidth;
+          stage.style.transition = "";
+          stage.style.opacity = "";
+        }, GLOBE_RESTORE_FADE_MS);
+      }, GLOBE_ELEVATE_IDLE_MS);
+    };
 
     // Horizontal-only drag & inertia glide state (unwrapped continuous longitude avoids ±180° seams).
     const drag = {
@@ -443,6 +548,10 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
 
     const isBlockedTarget = (target: EventTarget | null, pointerType: string): boolean => {
       if (!(target instanceof Element)) return true;
+      // When elevated on top of cards, allow dragging anywhere on the globe disk except top-level UI controls.
+      if (elevState !== "resting") {
+        return target.closest(NON_DRAG_ELEVATED_SELECTOR) !== null;
+      }
       if (target.closest(NON_DRAG_INTERACTIVE_SELECTOR) !== null) return true;
       if (pointerType !== "touch" && target.closest(NON_DRAG_MOUSE_TEXT_SELECTOR) !== null) {
         return true;
@@ -494,8 +603,10 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
     interface CachedGradients {
       key: string;
       outerHalo: CanvasGradient;
+      boostCorona: CanvasGradient;
       sphereBody: CanvasGradient;
       innerFresnel: CanvasGradient;
+      boostFresnel: CanvasGradient;
       innerSpec: CanvasGradient;
     }
     let cachedGrad: CachedGradients | null = null;
@@ -530,6 +641,7 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       beacons: readonly ProjectedBeacon[],
       scale: number,
       dt: number,
+      glow: number,
     ) => {
       const els = calloutElsRef.current;
       const dims = calloutDimsRef.current;
@@ -657,8 +769,8 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
         ctx.lineTo(elbowX, stackMidY);
         ctx.lineTo(railX, stackMidY);
         ctx.strokeStyle = b.color;
-        ctx.globalAlpha = vis * (colors.dark ? 0.56 : 0.48);
-        ctx.lineWidth = 1;
+        ctx.globalAlpha = vis * clamp((colors.dark ? 0.56 : 0.48) + glow * 0.3, 0, 1);
+        ctx.lineWidth = 1 + glow * 0.35;
         ctx.stroke();
       }
       ctx.restore();
@@ -678,16 +790,23 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       const spacing = compact ? SPACING_COMPACT : SPACING_DESKTOP;
       const points = getLandDots(compact);
       ensureBucketCapacity(points.length / 3);
+      const glow = glowBoost;
 
       ctx.clearRect(0, 0, canvasW, size);
 
-      const gradKey = `${canvasW}:${size}:${colors.dark ? 1 : 0}:${colors.palette}:${colors.glow}`;
+      const gradKey = `${canvasW}:${size}:${colors.dark ? 1 : 0}:${colors.palette}:${colors.glow}:${colors.marker}`;
       if (!cachedGrad || cachedGrad.key !== gradKey) {
         // 1. Soft accent-tinted atmospheric aura outside the sphere rim
         const outerHalo = ctx.createRadialGradient(cx, cy, r * 0.86, cx, cy, r + pad * 0.92);
         outerHalo.addColorStop(0, colors.glow);
         outerHalo.addColorStop(0.55, colors.dark ? "rgba(148, 163, 184, 0.045)" : "rgba(148, 163, 184, 0.04)");
         outerHalo.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+        // 1b. Energized outer atmospheric corona for drag glow boost
+        const boostCorona = ctx.createRadialGradient(cx, cy, r * 0.78, cx, cy, r + pad * 1.02);
+        boostCorona.addColorStop(0, colors.marker);
+        boostCorona.addColorStop(0.42, colors.glow);
+        boostCorona.addColorStop(1, "rgba(0, 0, 0, 0)");
 
         // 2. Sculpted 3D sphere gradient lit from upper-left
         const lx = cx - r * 0.34;
@@ -703,6 +822,12 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
         innerFresnel.addColorStop(0.76, "rgba(0, 0, 0, 0)");
         innerFresnel.addColorStop(1, colors.glow);
 
+        // 3b. Vivid accent Fresnel rim sheen for drag glow boost
+        const boostFresnel = ctx.createRadialGradient(cx, cy, r * 0.56, cx, cy, r);
+        boostFresnel.addColorStop(0, "rgba(0, 0, 0, 0)");
+        boostFresnel.addColorStop(0.68, "rgba(0, 0, 0, 0)");
+        boostFresnel.addColorStop(1, colors.marker);
+
         // 4. Delicate upper-left glass specular lift
         const innerSpec = ctx.createRadialGradient(
           cx - r * 0.42,
@@ -715,22 +840,57 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
         innerSpec.addColorStop(0, colors.dark ? "rgba(255, 255, 255, 0.055)" : "rgba(255, 255, 255, 0.55)");
         innerSpec.addColorStop(1, "rgba(255, 255, 255, 0)");
 
-        cachedGrad = { key: gradKey, outerHalo, sphereBody, innerFresnel, innerSpec };
+        cachedGrad = {
+          key: gradKey,
+          outerHalo,
+          boostCorona,
+          sphereBody,
+          innerFresnel,
+          boostFresnel,
+          innerSpec,
+        };
       }
 
       // Atmospheric aura
       ctx.fillStyle = cachedGrad.outerHalo;
       ctx.fillRect(cx - size / 2, 0, size, size);
 
+      // Energized outer corona during drag & 2s post-drag glow hold
+      if (glow > 0.005) {
+        ctx.save();
+        ctx.globalAlpha = glow * (colors.dark ? 0.44 : 0.28);
+        ctx.fillStyle = cachedGrad.boostCorona;
+        ctx.fillRect(cx - size / 2, 0, size, size);
+        ctx.restore();
+      }
+
       // Sphere volume
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      if (!colors.dark && elevMix > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = elevMix * 0.42;
+        ctx.fillStyle = "rgba(246, 249, 254, 0.96)";
+        ctx.fill();
+        ctx.restore();
+      }
       ctx.fillStyle = cachedGrad.sphereBody;
       ctx.fill();
       ctx.fillStyle = cachedGrad.innerSpec;
       ctx.fill();
       ctx.fillStyle = cachedGrad.innerFresnel;
       ctx.fill();
+
+      if (glow > 0.005) {
+        ctx.save();
+        ctx.globalAlpha = glow * (colors.dark ? 0.38 : 0.24);
+        ctx.fillStyle = cachedGrad.boostFresnel;
+        ctx.fill();
+        ctx.globalAlpha = glow * (colors.dark ? 0.72 : 0.45);
+        ctx.fillStyle = cachedGrad.innerSpec;
+        ctx.fill();
+        ctx.restore();
+      }
 
       // View rotation trigonometry
       const cl = Math.cos(view.lon * RAD);
@@ -773,8 +933,8 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
           }
         }
         ctx.strokeStyle = colors.grid;
-        ctx.globalAlpha = isEquator ? 1 : 0.65;
-        ctx.lineWidth = isEquator ? 1.0 : 0.75;
+        ctx.globalAlpha = clamp((isEquator ? 1 : 0.65) * (1 + glow * 0.45), 0, 1);
+        ctx.lineWidth = (isEquator ? 1.0 : 0.75) * (1 + glow * 0.18);
         ctx.stroke();
       };
       drawGridGroup(false);
@@ -785,8 +945,8 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       // High-density batched dot-matrix continents
       const dot = Math.max(0.85, r * spacing * RAD * 0.3);
       bucketLen.fill(0);
-      const baseAlpha = colors.dark ? 0.17 : 0.16;
-      const litScale = colors.dark ? 0.62 : 0.52;
+      const baseAlpha = (colors.dark ? 0.17 : 0.16) + glow * 0.09;
+      const litScale = (colors.dark ? 0.62 : 0.52) + glow * 0.28;
 
       for (let i = 0; i < points.length; i += 3) {
         const px = points[i]!;
@@ -827,12 +987,23 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       }
       ctx.globalAlpha = 1;
 
-      // Delicate sphere hairline rim
+      // Delicate sphere hairline rim + luminous energized limb ring during glow boost
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.strokeStyle = colors.rim;
       ctx.lineWidth = 0.9;
       ctx.stroke();
+
+      if (glow > 0.005) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.strokeStyle = colors.marker;
+        ctx.globalAlpha = glow * (colors.dark ? 0.56 : 0.36);
+        ctx.lineWidth = 1.1 + glow * 1.6;
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // Elevated intercontinental great-circle arcs + calm flowing data pulse
       const { markers: currentMarkers, arcs: currentArcs } = liveDataRef.current;
@@ -883,8 +1054,8 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
             }
           }
           ctx.strokeStyle = colors.arc;
-          ctx.globalAlpha = colors.dark ? 0.28 : 0.34;
-          ctx.lineWidth = Math.max(1, (colors.dark ? 1.05 : 1.15) * scale);
+          ctx.globalAlpha = clamp((colors.dark ? 0.28 : 0.34) + glow * 0.26, 0, 0.9);
+          ctx.lineWidth = Math.max(1, (colors.dark ? 1.05 : 1.15) * (1 + glow * 0.28) * scale);
           ctx.stroke();
 
           // Flowing packet comet along the arc
@@ -913,12 +1084,12 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
               ctx.moveTo(x0, y0);
               ctx.lineTo(x1, y1);
               ctx.strokeStyle = colors.arc;
-              ctx.globalAlpha = fade * v * 0.82;
-              ctx.lineWidth = (1.65 - s * 0.14) * scale;
+              ctx.globalAlpha = clamp(fade * v * (0.82 + glow * 0.35), 0, 1);
+              ctx.lineWidth = (1.65 - s * 0.14) * (1 + glow * 0.36) * scale;
               ctx.stroke();
             }
 
-            // Pinpoint luminous head
+            // Pinpoint luminous head + energized bloom halo during glow boost
             const hi = Math.floor(headPos);
             const hf = headPos - hi;
             const hiNext = Math.min(hi + 1, count - 1);
@@ -926,10 +1097,18 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
             if (hv > 0.08) {
               const hx = arcProjX[hi]! + (arcProjX[hiNext]! - arcProjX[hi]!) * hf;
               const hy = arcProjY[hi]! + (arcProjY[hiNext]! - arcProjY[hi]!) * hf;
-              ctx.globalAlpha = hv * (colors.dark ? 0.92 : 0.85);
+              if (glow > 0.04) {
+                const headSpr = getBloomSprite(colors.arc);
+                if (headSpr) {
+                  const hr = (5.5 + glow * 6.5) * scale;
+                  ctx.globalAlpha = hv * glow * (colors.dark ? 0.65 : 0.48);
+                  ctx.drawImage(headSpr, hx - hr, hy - hr, hr * 2, hr * 2);
+                }
+              }
+              ctx.globalAlpha = clamp(hv * ((colors.dark ? 0.92 : 0.85) + glow * 0.15), 0, 1);
               ctx.fillStyle = colors.dark ? "#ffffff" : colors.arc;
               ctx.beginPath();
-              ctx.arc(hx, hy, 1.75 * scale, 0, Math.PI * 2);
+              ctx.arc(hx, hy, (1.75 + glow * 0.55) * scale, 0, Math.PI * 2);
               ctx.fill();
             }
           }
@@ -955,9 +1134,13 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
         const color = m.online > 0 ? colors.marker : colors.offline;
 
         if (m.online > 0) {
-          // Soft stationary bloom halo around the beacon (cached offscreen sprite)
-          const bloomR = bead * (3.6 + density * 0.9);
-          ctx.globalAlpha = near * (colors.dark ? 0.34 : 0.3);
+          // Soft stationary bloom halo around the beacon (cached offscreen sprite, intensifies on drag)
+          const bloomR = bead * (3.6 + density * 0.9) * (1 + glow * 0.62);
+          ctx.globalAlpha = clamp(
+            near * ((colors.dark ? 0.34 : 0.3) + glow * (colors.dark ? 0.44 : 0.34)),
+            0,
+            0.92,
+          );
           const sprite = getBloomSprite(color);
           if (sprite) {
             ctx.drawImage(sprite, sx - bloomR, sy - bloomR, bloomR * 2, bloomR * 2);
@@ -971,15 +1154,22 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
             ctx.fill();
           }
 
-          // Calm staggered double pulse wave
+          // Calm staggered double pulse wave (brightens & expands slightly during glow boost)
           const basePhase = stableHash(m.key);
           for (let wave = 0; wave < 2; wave += 1) {
             const t = (now / 3200 + basePhase + wave * 0.5) % 1;
-            ctx.globalAlpha = (1 - t) * (1 - t) * (colors.dark ? 0.44 : 0.38) * near;
+            ctx.globalAlpha =
+              (1 - t) * (1 - t) * ((colors.dark ? 0.44 : 0.38) + glow * 0.36) * near;
             ctx.strokeStyle = color;
-            ctx.lineWidth = Math.max(1, 1.05 * scale);
+            ctx.lineWidth = Math.max(1, (1.05 + glow * 0.55) * scale);
             ctx.beginPath();
-            ctx.arc(sx, sy, bead + (1.4 + t * (14 + density * 5)) * scale, 0, Math.PI * 2);
+            ctx.arc(
+              sx,
+              sy,
+              bead + (1.4 + t * (14 + density * 5 + glow * 4.5)) * scale,
+              0,
+              Math.PI * 2,
+            );
             ctx.stroke();
           }
         }
@@ -988,14 +1178,14 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
         ctx.globalAlpha = near * 0.96;
         ctx.fillStyle = color;
         ctx.beginPath();
-        ctx.arc(sx, sy, bead, 0, Math.PI * 2);
+        ctx.arc(sx, sy, bead * (1 + glow * 0.1), 0, Math.PI * 2);
         ctx.fill();
 
         if (m.online > 0) {
-          ctx.globalAlpha = near * (colors.dark ? 0.88 : 0.92);
+          ctx.globalAlpha = clamp(near * ((colors.dark ? 0.88 : 0.92) + glow * 0.1), 0, 1);
           ctx.fillStyle = "#ffffff";
           ctx.beginPath();
-          ctx.arc(sx, sy, Math.max(1.1, bead * 0.38), 0, Math.PI * 2);
+          ctx.arc(sx, sy, Math.max(1.1, bead * (0.38 + glow * 0.14)), 0, Math.PI * 2);
           ctx.fill();
         }
 
@@ -1004,7 +1194,7 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       ctx.globalAlpha = 1;
 
       // Update GPU-composited server callout positions + leader lines
-      positionCallouts(projectedBeacons, scale, dt);
+      positionCallouts(projectedBeacons, scale, dt, glow);
     };
 
     const stopLoop = () => {
@@ -1023,6 +1213,15 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       last = now;
 
       syncFleet();
+
+      // Smooth frame-rate-independent glow attack (fast) and post-2s cool-down (gentle).
+      const glowRate = glowTarget > glowBoost ? 9.5 : 2.6;
+      glowBoost += (glowTarget - glowBoost) * (1 - Math.exp(-dt * glowRate));
+      if (glowTarget === 0 && glowBoost < 0.002) glowBoost = 0;
+
+      const elevTarget = elevState === "elevated" ? 1 : 0;
+      elevMix += (elevTarget - elevMix) * (1 - Math.exp(-dt * 7.5));
+      if (elevTarget === 0 && elevMix < 0.002) elevMix = 0;
 
       const f = Math.min(dt * 1000, 64) / 16.667;
       if (drag.active) {
@@ -1107,6 +1306,8 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       drag.dragCurLon = view.lon;
       drag.dragToLon = view.lon;
       setGlobeDraggingClass(true);
+      enterElevatedLayer();
+      igniteStrongGlow();
       window.getSelection?.()?.removeAllRanges?.();
       ensureRunning();
     };
@@ -1213,6 +1414,8 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
         drag.glideCurLon = drag.dragCurLon;
         drag.glideToLon = drag.dragToLon + projectedDeg;
         drag.glideActive = Math.abs(drag.glideToLon - drag.glideCurLon) > 0.08;
+        scheduleGlowRecovery();
+        scheduleElevateRestore();
         ensureRunning();
       }
     };
@@ -1357,8 +1560,14 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       disposed = true;
       redrawRef.current = null;
       stopLoop();
+      clearElevateTimers();
+      clearGlowTimer();
       setGlobeHover(false);
       setGlobeDraggingClass(false);
+      document.documentElement.classList.remove("is-globe-elevated");
+      stage.classList.remove("is-elevated", "is-restoring", "is-glow-boosted");
+      stage.style.transition = "";
+      stage.style.opacity = "";
       resizeObserver?.disconnect();
       themeObserver?.disconnect();
       window.removeEventListener("resize", resize);
@@ -1377,7 +1586,7 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
   }, []);
 
   return (
-    <div className="sao-bg-globe-stage" aria-hidden="true">
+    <div ref={stageRef} className="sao-bg-globe-stage" aria-hidden="true">
       <div className="sao-bg-globe-anchor">
         <canvas ref={canvasRef} className="sao-bg-globe-canvas" />
         <div className="sao-bg-globe-callouts">

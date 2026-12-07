@@ -3,7 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BackgroundGlobe } from "../BackgroundGlobe";
+import {
+  BackgroundGlobe,
+  GLOBE_ELEVATE_IDLE_MS,
+  GLOBE_GLOW_HOLD_MS,
+  GLOBE_RESTORE_FADE_MS,
+} from "../BackgroundGlobe";
 
 function createMockCanvasContext() {
   const grad = { addColorStop: vi.fn() };
@@ -31,7 +36,7 @@ function createMockCanvasContext() {
   };
 }
 
-describe("BackgroundGlobe animation lifecycle & touch interaction", () => {
+describe("BackgroundGlobe animation lifecycle, elevation, glow boost & touch interaction", () => {
   let container: HTMLDivElement;
   let rafQueue: Array<FrameRequestCallback>;
   let resizeCallback: ResizeObserverCallback | null;
@@ -91,29 +96,14 @@ describe("BackgroundGlobe animation lifecycle & touch interaction", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     queryClient.clear();
     container.remove();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
-  it("recovers from zero initial canvas layout and keeps animating even under prefers-reduced-motion", () => {
-    const root = createRoot(container);
-    act(() => {
-      root.render(
-        <QueryClientProvider client={queryClient}>
-          <BackgroundGlobe showMarkers={false} />
-        </QueryClientProvider>,
-      );
-    });
-
-    const canvas = container.querySelector("canvas")!;
-    expect(canvas).toBeTruthy();
-
-    // Initially clientWidth/clientHeight are 0 in jsdom, so loop has not started yet.
-    expect(rafQueue).toHaveLength(0);
-
-    // Simulate stylesheet finishing layout and ResizeObserver reporting real mobile size.
+  function setupMobileCanvas(canvas: HTMLCanvasElement) {
     Object.defineProperty(canvas, "clientWidth", { configurable: true, value: 520 });
     Object.defineProperty(canvas, "clientHeight", { configurable: true, value: 390 });
     vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue({
@@ -127,12 +117,42 @@ describe("BackgroundGlobe animation lifecycle & touch interaction", () => {
       y: 100,
       toJSON: () => ({}),
     });
-
     act(() => {
       resizeCallback?.([], {} as ResizeObserver);
     });
+  }
 
-    // ResizeObserver MUST start the rAF loop even though prefers-reduced-motion matches!
+  function dispatchPointer(
+    target: EventTarget,
+    type: string,
+    props: { pointerId: number; pointerType: string; clientX: number; clientY: number; button?: number },
+  ) {
+    const ev = new Event(type, { bubbles: true }) as PointerEvent;
+    Object.defineProperties(ev, {
+      pointerId: { value: props.pointerId },
+      pointerType: { value: props.pointerType },
+      clientX: { value: props.clientX },
+      clientY: { value: props.clientY },
+      button: { value: props.button ?? 0 },
+    });
+    target.dispatchEvent(ev);
+  }
+
+  it("recovers from zero initial canvas layout and keeps animating even under prefers-reduced-motion", () => {
+    const root = createRoot(container);
+    act(() => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <BackgroundGlobe showMarkers={false} />
+        </QueryClientProvider>,
+      );
+    });
+
+    const canvas = container.querySelector("canvas")!;
+    expect(canvas).toBeTruthy();
+    expect(rafQueue).toHaveLength(0);
+
+    setupMobileCanvas(canvas);
     expect(rafQueue.length).toBeGreaterThan(0);
 
     const nextFrame = rafQueue.shift()!;
@@ -157,38 +177,19 @@ describe("BackgroundGlobe animation lifecycle & touch interaction", () => {
     });
 
     const canvas = container.querySelector("canvas")!;
-    Object.defineProperty(canvas, "clientWidth", { configurable: true, value: 520 });
-    Object.defineProperty(canvas, "clientHeight", { configurable: true, value: 390 });
-    vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue({
-      left: 0,
-      top: 100,
-      width: 520,
-      height: 390,
-      right: 520,
-      bottom: 490,
-      x: 0,
-      y: 100,
-      toJSON: () => ({}),
-    });
-    act(() => {
-      resizeCallback?.([], {} as ResizeObserver);
-    });
+    setupMobileCanvas(canvas);
 
     // Globe center is gx = 0 + 520 - 195 = 325, gy = 100 + 195 = 295.
     const heroSubtitle = document.createElement("p");
     heroSubtitle.className = "mao-hero-subtitle";
     container.appendChild(heroSubtitle);
 
-    // 1. Horizontal touch swipe over hero subtitle should lock into horizontal drag and call preventDefault.
-    const pDownH = new Event("pointerdown", { bubbles: true }) as PointerEvent;
-    Object.defineProperties(pDownH, {
-      pointerId: { value: 1 },
-      pointerType: { value: "touch" },
-      clientX: { value: 320 },
-      clientY: { value: 290 },
-      button: { value: 0 },
+    dispatchPointer(heroSubtitle, "pointerdown", {
+      pointerId: 1,
+      pointerType: "touch",
+      clientX: 320,
+      clientY: 290,
     });
-    heroSubtitle.dispatchEvent(pDownH);
 
     const tMoveH = new Event("touchmove", { bubbles: true, cancelable: true }) as TouchEvent;
     Object.defineProperty(tMoveH, "touches", {
@@ -201,16 +202,13 @@ describe("BackgroundGlobe animation lifecycle & touch interaction", () => {
     window.dispatchEvent(new Event("touchend"));
     expect(document.documentElement.classList.contains("is-globe-dragging")).toBe(false);
 
-    // 2. Vertical touch swipe must NOT call preventDefault so native page scrolling wins.
-    const pDownV = new Event("pointerdown", { bubbles: true }) as PointerEvent;
-    Object.defineProperties(pDownV, {
-      pointerId: { value: 2 },
-      pointerType: { value: "touch" },
-      clientX: { value: 320 },
-      clientY: { value: 290 },
-      button: { value: 0 },
+    // Vertical touch swipe must NOT call preventDefault so native page scrolling wins.
+    dispatchPointer(heroSubtitle, "pointerdown", {
+      pointerId: 2,
+      pointerType: "touch",
+      clientX: 320,
+      clientY: 290,
     });
-    heroSubtitle.dispatchEvent(pDownV);
 
     const tMoveV = new Event("touchmove", { bubbles: true, cancelable: true }) as TouchEvent;
     Object.defineProperty(tMoveV, "touches", {
@@ -219,6 +217,96 @@ describe("BackgroundGlobe animation lifecycle & touch interaction", () => {
     window.dispatchEvent(tMoveV);
     expect(tMoveV.defaultPrevented).toBe(false);
     expect(document.documentElement.classList.contains("is-globe-dragging")).toBe(false);
+
+    act(() => {
+      root.unmount();
+    });
+  });
+
+  it("elevates to topmost layer on drag, holds strong glow for 2s, resets timers on re-drag, and fades back after 5s idle", () => {
+    vi.useFakeTimers();
+
+    const root = createRoot(container);
+    act(() => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <BackgroundGlobe showMarkers={false} />
+        </QueryClientProvider>,
+      );
+    });
+
+    const stage = container.querySelector(".sao-bg-globe-stage") as HTMLDivElement;
+    const canvas = container.querySelector("canvas")!;
+    setupMobileCanvas(canvas);
+
+    const openArea = document.createElement("div");
+    container.appendChild(openArea);
+
+    // Simple click without horizontal drag must NOT elevate or boost glow.
+    dispatchPointer(openArea, "pointerdown", { pointerId: 10, pointerType: "mouse", clientX: 325, clientY: 295 });
+    dispatchPointer(window, "pointerup", { pointerId: 10, pointerType: "mouse", clientX: 325, clientY: 295 });
+    expect(stage.classList.contains("is-elevated")).toBe(false);
+    expect(stage.classList.contains("is-glow-boosted")).toBe(false);
+
+    // Horizontal drag elevates to topmost layer and activates strong glow.
+    dispatchPointer(openArea, "pointerdown", { pointerId: 11, pointerType: "mouse", clientX: 325, clientY: 295 });
+    dispatchPointer(window, "pointermove", { pointerId: 11, pointerType: "mouse", clientX: 290, clientY: 295 });
+    expect(stage.classList.contains("is-elevated")).toBe(true);
+    expect(stage.classList.contains("is-glow-boosted")).toBe(true);
+    expect(document.documentElement.classList.contains("is-globe-elevated")).toBe(true);
+
+    // Release starts 2s glow hold and 5s idle elevation timer.
+    dispatchPointer(window, "pointerup", { pointerId: 11, pointerType: "mouse", clientX: 290, clientY: 295 });
+
+    act(() => {
+      vi.advanceTimersByTime(GLOBE_GLOW_HOLD_MS - 100);
+    });
+    expect(stage.classList.contains("is-glow-boosted")).toBe(true);
+    expect(stage.classList.contains("is-elevated")).toBe(true);
+
+    // At 2s after release, strong glow recovers while globe stays elevated.
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(stage.classList.contains("is-glow-boosted")).toBe(false);
+    expect(stage.classList.contains("is-elevated")).toBe(true);
+
+    // Re-dragging at 3.5s (even over a server card!) resets the 5s countdown and re-ignites 2s glow.
+    const card = document.createElement("div");
+    card.className = "server-card";
+    container.appendChild(card);
+
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+    dispatchPointer(card, "pointerdown", { pointerId: 12, pointerType: "mouse", clientX: 325, clientY: 295 });
+    dispatchPointer(window, "pointermove", { pointerId: 12, pointerType: "mouse", clientX: 360, clientY: 295 });
+    expect(stage.classList.contains("is-elevated")).toBe(true);
+    expect(stage.classList.contains("is-glow-boosted")).toBe(true);
+    dispatchPointer(window, "pointerup", { pointerId: 12, pointerType: "mouse", clientX: 360, clientY: 295 });
+
+    // After 4.9s idle, still elevated and not restoring yet.
+    act(() => {
+      vi.advanceTimersByTime(GLOBE_ELEVATE_IDLE_MS - 100);
+    });
+    expect(stage.classList.contains("is-glow-boosted")).toBe(false);
+    expect(stage.classList.contains("is-elevated")).toBe(true);
+    expect(stage.classList.contains("is-restoring")).toBe(false);
+
+    // At 5.0s idle, begins fade-out restore transition.
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(stage.classList.contains("is-elevated")).toBe(true);
+    expect(stage.classList.contains("is-restoring")).toBe(true);
+    expect(document.documentElement.classList.contains("is-globe-elevated")).toBe(false);
+
+    // After fade-out completes, returns cleanly to background layer.
+    act(() => {
+      vi.advanceTimersByTime(GLOBE_RESTORE_FADE_MS);
+    });
+    expect(stage.classList.contains("is-elevated")).toBe(false);
+    expect(stage.classList.contains("is-restoring")).toBe(false);
 
     act(() => {
       root.unmount();

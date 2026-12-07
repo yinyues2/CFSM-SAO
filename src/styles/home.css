@@ -1437,6 +1437,21 @@
   contain: strict;
 }
 
+.mao-micro-sparkline-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.mao-micro-sparkline-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
 .mao-spark-area-rx,
 .mao-spark-area-tx {
   stroke: none !important;

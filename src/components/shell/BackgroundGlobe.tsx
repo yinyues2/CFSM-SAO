@@ -765,23 +765,113 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       return spr;
     };
 
-    // Pre-baked static sphere & boost backdrop canvases so 4 full-size radial gradients are never
-    // re-rasterized on every frame; rebuilt only on resize or theme/palette change.
+    // Pre-baked static sphere & full-boost backdrop canvases so 4-6 full-size radial gradients
+    // are never re-rasterized on every frame; rebuilt only on resize or theme/palette change.
+    // Baking fullBoostCanvas with boostCorona strictly UNDERNEATH sphereBody preserves the exact
+    // dark sphere interior and lush outer corona halo (zero green wash over the globe disk).
     interface CachedSphereBackdrop {
       key: string;
       baseCanvas: HTMLCanvasElement;
-      boostCanvas: HTMLCanvasElement | null;
+      fullBoostCanvas: HTMLCanvasElement | null;
     }
     let cachedBackdrop: CachedSphereBackdrop | null = null;
     const disposeBackdrop = () => {
       if (!cachedBackdrop) return;
       cachedBackdrop.baseCanvas.width = 0;
       cachedBackdrop.baseCanvas.height = 0;
-      if (cachedBackdrop.boostCanvas) {
-        cachedBackdrop.boostCanvas.width = 0;
-        cachedBackdrop.boostCanvas.height = 0;
+      if (cachedBackdrop.fullBoostCanvas) {
+        cachedBackdrop.fullBoostCanvas.width = 0;
+        cachedBackdrop.fullBoostCanvas.height = 0;
       }
       cachedBackdrop = null;
+    };
+
+    const paintSphereBackdrop = (
+      bctx: CanvasRenderingContext2D,
+      size: number,
+      cx: number,
+      cy: number,
+      r: number,
+      pad: number,
+      boosted: boolean,
+    ) => {
+      const outerHalo = bctx.createRadialGradient(cx, cy, r * 0.86, cx, cy, r + pad * 0.92);
+      outerHalo.addColorStop(0, colors.glow);
+      outerHalo.addColorStop(
+        0.55,
+        colors.dark ? "rgba(148, 163, 184, 0.045)" : "rgba(148, 163, 184, 0.04)",
+      );
+      outerHalo.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+      const sphereBody = bctx.createRadialGradient(
+        cx - r * 0.34,
+        cy - r * 0.32,
+        r * 0.06,
+        cx,
+        cy,
+        r * 1.04,
+      );
+      sphereBody.addColorStop(0, colors.sphereLit);
+      sphereBody.addColorStop(0.58, colors.sphereMid);
+      sphereBody.addColorStop(1, colors.sphereEdge);
+
+      const innerFresnel = bctx.createRadialGradient(cx, cy, r * 0.72, cx, cy, r);
+      innerFresnel.addColorStop(0, "rgba(0, 0, 0, 0)");
+      innerFresnel.addColorStop(0.76, "rgba(0, 0, 0, 0)");
+      innerFresnel.addColorStop(1, colors.glow);
+
+      const innerSpec = bctx.createRadialGradient(
+        cx - r * 0.42,
+        cy - r * 0.4,
+        r * 0.02,
+        cx - r * 0.35,
+        cy - r * 0.32,
+        r * 0.68,
+      );
+      innerSpec.addColorStop(
+        0,
+        colors.dark ? "rgba(255, 255, 255, 0.055)" : "rgba(255, 255, 255, 0.55)",
+      );
+      innerSpec.addColorStop(1, "rgba(255, 255, 255, 0)");
+
+      bctx.fillStyle = outerHalo;
+      bctx.fillRect(cx - size / 2, 0, size, size);
+
+      if (boosted) {
+        const boostCorona = bctx.createRadialGradient(cx, cy, r * 0.78, cx, cy, r + pad * 1.02);
+        boostCorona.addColorStop(0, colors.marker);
+        boostCorona.addColorStop(0.42, colors.glow);
+        boostCorona.addColorStop(1, "rgba(0, 0, 0, 0)");
+        bctx.save();
+        bctx.globalAlpha = colors.dark ? 0.44 : 0.28;
+        bctx.fillStyle = boostCorona;
+        bctx.fillRect(cx - size / 2, 0, size, size);
+        bctx.restore();
+      }
+
+      bctx.beginPath();
+      bctx.arc(cx, cy, r, 0, Math.PI * 2);
+      bctx.fillStyle = sphereBody;
+      bctx.fill();
+      bctx.fillStyle = innerSpec;
+      bctx.fill();
+      bctx.fillStyle = innerFresnel;
+      bctx.fill();
+
+      if (boosted) {
+        const boostFresnel = bctx.createRadialGradient(cx, cy, r * 0.56, cx, cy, r);
+        boostFresnel.addColorStop(0, "rgba(0, 0, 0, 0)");
+        boostFresnel.addColorStop(0.68, "rgba(0, 0, 0, 0)");
+        boostFresnel.addColorStop(1, colors.marker);
+        bctx.save();
+        bctx.globalAlpha = colors.dark ? 0.38 : 0.24;
+        bctx.fillStyle = boostFresnel;
+        bctx.fill();
+        bctx.globalAlpha = colors.dark ? 0.72 : 0.45;
+        bctx.fillStyle = innerSpec;
+        bctx.fill();
+        bctx.restore();
+      }
     };
 
     const ensureSphereBackdrop = (
@@ -808,106 +898,19 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
         const bctx = baseCanvas.getContext("2d");
         if (!bctx || bctx === ctx) return null;
         bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-        const outerHalo = bctx.createRadialGradient(cx, cy, r * 0.86, cx, cy, r + pad * 0.92);
-        outerHalo.addColorStop(0, colors.glow);
-        outerHalo.addColorStop(
-          0.55,
-          colors.dark ? "rgba(148, 163, 184, 0.045)" : "rgba(148, 163, 184, 0.04)",
-        );
-        outerHalo.addColorStop(1, "rgba(0, 0, 0, 0)");
-
-        const sphereBody = bctx.createRadialGradient(
-          cx - r * 0.34,
-          cy - r * 0.32,
-          r * 0.06,
-          cx,
-          cy,
-          r * 1.04,
-        );
-        sphereBody.addColorStop(0, colors.sphereLit);
-        sphereBody.addColorStop(0.58, colors.sphereMid);
-        sphereBody.addColorStop(1, colors.sphereEdge);
-
-        const innerFresnel = bctx.createRadialGradient(cx, cy, r * 0.72, cx, cy, r);
-        innerFresnel.addColorStop(0, "rgba(0, 0, 0, 0)");
-        innerFresnel.addColorStop(0.76, "rgba(0, 0, 0, 0)");
-        innerFresnel.addColorStop(1, colors.glow);
-
-        const innerSpec = bctx.createRadialGradient(
-          cx - r * 0.42,
-          cy - r * 0.4,
-          r * 0.02,
-          cx - r * 0.35,
-          cy - r * 0.32,
-          r * 0.68,
-        );
-        innerSpec.addColorStop(
-          0,
-          colors.dark ? "rgba(255, 255, 255, 0.055)" : "rgba(255, 255, 255, 0.55)",
-        );
-        innerSpec.addColorStop(1, "rgba(255, 255, 255, 0)");
-
-        bctx.fillStyle = outerHalo;
-        bctx.fillRect(cx - size / 2, 0, size, size);
-
-        bctx.beginPath();
-        bctx.arc(cx, cy, r, 0, Math.PI * 2);
-        bctx.fillStyle = sphereBody;
-        bctx.fill();
-        bctx.fillStyle = innerSpec;
-        bctx.fill();
-        bctx.fillStyle = innerFresnel;
-        bctx.fill();
-
-        cachedBackdrop = { key, baseCanvas, boostCanvas: null };
+        paintSphereBackdrop(bctx, size, cx, cy, r, pad, false);
+        cachedBackdrop = { key, baseCanvas, fullBoostCanvas: null };
       }
 
-      if (needBoost && !cachedBackdrop.boostCanvas) {
-        const boostCanvas = document.createElement("canvas");
-        boostCanvas.width = pixW;
-        boostCanvas.height = pixH;
-        const gctx = boostCanvas.getContext("2d");
+      if (needBoost && !cachedBackdrop.fullBoostCanvas) {
+        const fullBoostCanvas = document.createElement("canvas");
+        fullBoostCanvas.width = pixW;
+        fullBoostCanvas.height = pixH;
+        const gctx = fullBoostCanvas.getContext("2d");
         if (gctx && gctx !== ctx) {
           gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-          const boostCorona = gctx.createRadialGradient(cx, cy, r * 0.78, cx, cy, r + pad * 1.02);
-          boostCorona.addColorStop(0, colors.marker);
-          boostCorona.addColorStop(0.42, colors.glow);
-          boostCorona.addColorStop(1, "rgba(0, 0, 0, 0)");
-
-          const boostFresnel = gctx.createRadialGradient(cx, cy, r * 0.56, cx, cy, r);
-          boostFresnel.addColorStop(0, "rgba(0, 0, 0, 0)");
-          boostFresnel.addColorStop(0.68, "rgba(0, 0, 0, 0)");
-          boostFresnel.addColorStop(1, colors.marker);
-
-          const innerSpec = gctx.createRadialGradient(
-            cx - r * 0.42,
-            cy - r * 0.4,
-            r * 0.02,
-            cx - r * 0.35,
-            cy - r * 0.32,
-            r * 0.68,
-          );
-          innerSpec.addColorStop(
-            0,
-            colors.dark ? "rgba(255, 255, 255, 0.055)" : "rgba(255, 255, 255, 0.55)",
-          );
-          innerSpec.addColorStop(1, "rgba(255, 255, 255, 0)");
-
-          gctx.globalAlpha = colors.dark ? 0.44 : 0.28;
-          gctx.fillStyle = boostCorona;
-          gctx.fillRect(cx - size / 2, 0, size, size);
-
-          gctx.beginPath();
-          gctx.arc(cx, cy, r, 0, Math.PI * 2);
-          gctx.globalAlpha = colors.dark ? 0.38 : 0.24;
-          gctx.fillStyle = boostFresnel;
-          gctx.fill();
-          gctx.globalAlpha = colors.dark ? 0.72 : 0.45;
-          gctx.fillStyle = innerSpec;
-          gctx.fill();
-          cachedBackdrop.boostCanvas = boostCanvas;
+          paintSphereBackdrop(gctx, size, cx, cy, r, pad, true);
+          cachedBackdrop.fullBoostCanvas = fullBoostCanvas;
         }
       }
 
@@ -1128,15 +1131,28 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       );
 
       if (backdrop) {
-        // 1:1 physical-pixel GPU copy blit replaces clearRect + 4 full-canvas radial gradients
-        // with zero bilinear resampling and zero alpha-blend overhead.
+        // 1:1 physical-pixel GPU blit replaces clearRect + 4-6 full-canvas radial gradients
+        // with zero bilinear resampling. Resting (glow=0) and full boost (glow=1) are single
+        // GPU copy blits; attack/cooldown crossfades via exact premultiplied linear blend so the
+        // sphere interior always stays crisp & dark while only the outer corona & Fresnel rim glow.
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.globalCompositeOperation = "copy";
-        ctx.drawImage(backdrop.baseCanvas, 0, 0);
-        ctx.globalCompositeOperation = "source-over";
-        if (glow > 0.005 && backdrop.boostCanvas) {
+        if (glow <= 0.005 || !backdrop.fullBoostCanvas) {
+          ctx.globalCompositeOperation = "copy";
+          ctx.drawImage(backdrop.baseCanvas, 0, 0);
+          ctx.globalCompositeOperation = "source-over";
+        } else if (glow >= 0.995) {
+          ctx.globalCompositeOperation = "copy";
+          ctx.drawImage(backdrop.fullBoostCanvas, 0, 0);
+          ctx.globalCompositeOperation = "source-over";
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.globalCompositeOperation = "source-over";
+          ctx.globalAlpha = 1 - glow;
+          ctx.drawImage(backdrop.baseCanvas, 0, 0);
+          ctx.globalCompositeOperation = "lighter";
           ctx.globalAlpha = glow;
-          ctx.drawImage(backdrop.boostCanvas, 0, 0);
+          ctx.drawImage(backdrop.fullBoostCanvas, 0, 0);
+          ctx.globalCompositeOperation = "source-over";
           ctx.globalAlpha = 1;
         }
         ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);

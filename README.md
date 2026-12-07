@@ -33,15 +33,15 @@
   ```text
   https://github.com/yinyues2/CFSM-SAO/tree/dist
   ```
-* **锁定当前稳定版 `v2.5.1.9`（防 CDN 缓存）**：
+* **锁定当前稳定版 `v2.5.1.10`（防 CDN 缓存）**：
   ```text
-  https://github.com/yinyues2/CFSM-SAO/tree/f1c08e8a3271743b2c16856f34b11fadd977dbe8
+  https://github.com/yinyues2/CFSM-SAO/tree/418093db2ad6d2f2c1a06dad46718249fdaf4336
   ```
-* **离线压缩包**：前往 [Releases](https://github.com/yinyues2/CFSM-SAO/releases) 下载 `CFSM-SAO-v2.5.1.9.zip`。
+* **离线压缩包**：前往 [Releases](https://github.com/yinyues2/CFSM-SAO/releases) 下载 `CFSM-SAO-v2.5.1.10.zip`。
 
-### ✨ 本分支新增特性（v2.5.1.9）
+### ✨ 本分支新增特性（v2.5.1.10）
 
-* **无损画质深度性能优化**：在 100% 保留 3D 球面光晕、大气日冕、毛玻璃卡片、动态带宽曲线、ECG 发光、极光流光文字与拖拽置顶特效的前提下，通过预烘焙球体静态底图（1:1 GPU Copy Blit）、移除冗余嵌套与动态浮标 `backdrop-filter`、将全部常驻 CSS 动画改造为纯 GPU 合成层（`opacity`/`transform`）、实时带宽曲线零 React 重渲染 DOM 直写、地球订阅切片隔离（免疫 1Hz WS 指标重绘）、按需触发 Lenis 滚轮与自适应帧率调度（静默巡航稳态 ~30fps、交互瞬间恢复原生 60–240Hz），大幅降低 Firefox/Chrome 持续 GPU 3D 与 CPU 占用。
+* **无损画质深度性能优化**：在 100% 保留 3D 球面光照与暗色球体核心、外圈大气日冕、毛玻璃卡片、动态带宽曲线、ECG 发光、极光流光文字与拖拽置顶特效的前提下，通过预烘焙双态球体底图（1:1 GPU Copy Blit + 精确线性混合）、裁除画布左侧 21% 空白像素冗余、实时带宽波场 Canvas 零回流直绘（页面稳态 Layout 降至近乎 0ms）、移除冗余嵌套与动态浮标 `backdrop-filter`、将常驻 CSS 动画改造为纯 GPU 合成层（`opacity`/`transform`）、地球订阅切片隔离（免疫 1Hz WS 指标重绘）、按需触发 Lenis 滚轮与自适应帧率调度（静默巡航稳态 ~30fps、交互瞬间恢复原生 60–240Hz），大幅降低 Firefox/Chrome 持续 GPU 3D 与 CPU 占用。
 
 * **交互式 3D 点阵背景地球**：立体球面光照、大气 Fresnel 光晕、经纬网格、洲际大圆弧动态数据光束、在线脉冲信标与 GPU 合成磨砂浮标（一行一节点名、自动防重叠、地平线平滑淡入）。
 * **水平阻尼拖拽、置顶渐显与强光效**：支持桌面端鼠标与移动端触控纯水平旋转及松手长尾惯性滑行（严格锁定纬度、不干扰竖向滚动与卡片/图表交互）；拖动地球时平滑渐显置顶到最顶层并激发多层大气日冕与信标强光效（松手后强光效延续 2 秒再平滑恢复，5 秒未继续拖动自动渐隐回落背景层）；无视 Windows 性能模式 / 移动端减弱动态效果导致的动画冻结，移动端自动降低浮标合成与点阵绘制开销以保障 60/120Hz 滚动流畅度。
@@ -253,8 +253,8 @@ SAO 主题已上架三端各自的主题生态，均提供便捷的一键安装�
 * **方式一：使用本分支增强版（带 3D 地球与 Lenis 滚轮）**  
   在 CFSM 后台主题设置中填入自定义主题地址：
   - 追踪最新构建版：`https://github.com/yinyues2/CFSM-SAO/tree/dist`
-  - 锁定 `v2.5.1.9` 稳定版：`https://github.com/yinyues2/CFSM-SAO/tree/f1c08e8a3271743b2c16856f34b11fadd977dbe8`
-  - 离线包：前往 [Releases](https://github.com/yinyues2/CFSM-SAO/releases) 下载 `CFSM-SAO-v2.5.1.9.zip`
+  - 锁定 `v2.5.1.10` 稳定版：`https://github.com/yinyues2/CFSM-SAO/tree/418093db2ad6d2f2c1a06dad46718249fdaf4336`
+  - 离线包：前往 [Releases](https://github.com/yinyues2/CFSM-SAO/releases) 下载 `CFSM-SAO-v2.5.1.10.zip`
 * **方式二：使用上游原版主题**  
   登录 CFSM 后台前往「主题商店」搜索 **SAO**，或填入 `https://github.com/WAOR/CFSM-SAO/tree/dist`。
 

@@ -715,30 +715,70 @@ interface BandwidthMicroVisualProps {
 
 // 8 个采样点：横向从 0 延伸至 112 (向右延伸超出视口 104)，计算量微乎其微
 const X_POINTS = [0, 16, 32, 48, 64, 80, 96, 112];
+const SPARK_VIEW_W = 104;
+const SPARK_VIEW_H = 76;
 
-// 三次贝塞尔拟合算法 (Catmull-Rom 导数连续转换，曲线无任何折角)
-function pointsToSplinePath(pts: Array<{ x: number; y: number }>): string {
+// 三次贝塞尔拟合算法 (Catmull-Rom 导数连续转换，直接写入 Canvas2D 路径，零字符串分配与零 SVG 布局回流)
+function traceSplinePath(
+  ctx: CanvasRenderingContext2D,
+  pts: ReadonlyArray<{ x: number; y: number }>,
+): void {
   const n = pts.length;
-  if (n < 2) return "";
-  const ghostStart = { x: 2 * pts[0].x - pts[1].x, y: 2 * pts[0].y - pts[1].y };
-  const ghostEnd = { x: 2 * pts[n - 1].x - pts[n - 2].x, y: 2 * pts[n - 1].y - pts[n - 2].y };
-  const ext = [ghostStart, ...pts, ghostEnd];
+  if (n < 2) return;
+  const first = pts[0]!;
+  const second = pts[1]!;
+  const last = pts[n - 1]!;
+  const prevLast = pts[n - 2]!;
+  const ghostStartX = 2 * first.x - second.x;
+  const ghostStartY = 2 * first.y - second.y;
+  const ghostEndX = 2 * last.x - prevLast.x;
+  const ghostEndY = 2 * last.y - prevLast.y;
 
-  const segs = [`M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`];
-  for (let i = 1; i < n; i++) {
-    const p0 = ext[i - 1];
-    const p1 = ext[i];
-    const p2 = ext[i + 1];
-    const p3 = ext[i + 2];
+  ctx.moveTo(first.x, first.y);
+  for (let i = 0; i < n - 1; i++) {
+    const p0x = i === 0 ? ghostStartX : pts[i - 1]!.x;
+    const p0y = i === 0 ? ghostStartY : pts[i - 1]!.y;
+    const p1 = pts[i]!;
+    const p2 = pts[i + 1]!;
+    const p3x = i + 2 >= n ? ghostEndX : pts[i + 2]!.x;
+    const p3y = i + 2 >= n ? ghostEndY : pts[i + 2]!.y;
 
-    const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = p1.y + (p2.y - p0.y) / 6;
-    const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = p2.y - (p3.y - p1.y) / 6;
+    const cp1x = p1.x + (p2.x - p0x) / 6;
+    const cp1y = p1.y + (p2.y - p0y) / 6;
+    const cp2x = p2.x - (p3x - p1.x) / 6;
+    const cp2y = p2.y - (p3y - p1.y) / 6;
 
-    segs.push(`C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`);
+    ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
   }
-  return segs.join(" ");
+}
+
+function colorWithAlpha(cssColor: string, alpha: number): string {
+  const rgbMatch = cssColor.match(
+    /rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)/i,
+  );
+  if (rgbMatch) {
+    return `rgba(${rgbMatch[1]}, ${rgbMatch[2]}, ${rgbMatch[3]}, ${alpha})`;
+  }
+  const hex = cssColor.trim();
+  if (hex.startsWith("#")) {
+    const raw = hex.slice(1);
+    const full =
+      raw.length === 3
+        ? raw
+            .split("")
+            .map((c) => c + c)
+            .join("")
+        : raw;
+    if (full.length >= 6) {
+      const r = parseInt(full.slice(0, 2), 16);
+      const g = parseInt(full.slice(2, 4), 16);
+      const b = parseInt(full.slice(4, 6), 16);
+      if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+    }
+  }
+  return cssColor;
 }
 
 const BANDWIDTH_FRAME_INTERVAL_MS = 31.5;
@@ -768,15 +808,13 @@ const BandwidthMicroVisual: React.FC<BandwidthMicroVisualProps> = ({
   const staticRxArea = "M 0 70 L 0 62 C 12 60, 16 52, 24 48 C 32 44, 36 40, 44 34 C 52 28, 58 44, 66 42 C 74 40, 78 24, 88 18 C 94 14, 98 16, 100 16 C 104 16, 108 20, 112 24 L 112 70 Z";
   const staticRxLine = "M 0 62 C 12 60, 16 52, 24 48 C 32 44, 36 40, 44 34 C 52 28, 58 44, 66 42 C 74 40, 78 24, 88 18 C 94 14, 98 16, 100 16 C 104 16, 108 20, 112 24";
 
-  // 直接操作 SVG DOM ref，杜绝每帧 React setState 引发全量协调与高频样式重算/回流
-  const svgRef = useRef<SVGSVGElement | null>(null);
-  const txAreaRef = useRef<SVGPathElement | null>(null);
-  const txLineRef = useRef<SVGPathElement | null>(null);
-  const rxAreaRef = useRef<SVGPathElement | null>(null);
-  const rxLineRef = useRef<SVGPathElement | null>(null);
-  const rxStopRef = useRef<SVGStopElement | null>(null);
-  const dotCircleRef = useRef<SVGCircleElement | null>(null);
-  const pulseCircleRef = useRef<SVGCircleElement | null>(null);
+  // 动态模式改由轻量高 DPI Canvas 绘制波场与脉冲点，静态网格保留在底层 SVG，
+  // 彻底消除每帧 SVG path/mask 重排与软件遮罩光栅化（Layout 降至 0ms）
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const txProbeRef = useRef<SVGPathElement | null>(null);
+  const rxProbeRef = useRef<SVGPathElement | null>(null);
+  const dotProbeRef = useRef<SVGCircleElement | null>(null);
 
   // 目标网速写入 ref，WS 每秒推流时平滑收敛而不撕裂重建 rAF 循环
   const targetsRef = useRef({ txScale: 0.55, rxScale: 0.65, flowSpeed: 1.0 });
@@ -793,32 +831,82 @@ const BandwidthMicroVisual: React.FC<BandwidthMicroVisualProps> = ({
     flowSpeed: 1.0,
   });
   const timeRef = useRef(0);
+  const pulsePhaseRef = useRef(0);
 
   useEffect(() => {
-    if (isStatic) {
-      txAreaRef.current?.setAttribute("d", staticTxArea);
-      txLineRef.current?.setAttribute("d", staticTxLine);
-      rxAreaRef.current?.setAttribute("d", staticRxArea);
-      rxLineRef.current?.setAttribute("d", staticRxLine);
-      rxStopRef.current?.setAttribute("stop-opacity", "0.45");
-      dotCircleRef.current?.setAttribute("cy", "16");
-      pulseCircleRef.current?.setAttribute("cy", "16");
-      if (pulseCircleRef.current) pulseCircleRef.current.style.animationDuration = "";
-      return;
-    }
+    if (isStatic) return;
+    const canvas = canvasRef.current;
+    const wrap = wrapRef.current;
+    if (!canvas || !wrap) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
 
     let rafId = 0;
     let sleepTimer = 0;
     let lastTimestamp = performance.now();
-    let lastPulseDur = -1;
-    let lastRxOpacity = -1;
     let pageVisible =
       typeof document === "undefined" || document.visibilityState !== "hidden";
     let inViewport = true;
+    let pixW = 0;
+    let pixH = 0;
 
     // 预分配采样点数组，零逐帧对象分配
     const rxPts = X_POINTS.map((x) => ({ x, y: 40 }));
     const txPts = X_POINTS.map((x) => ({ x, y: 40 }));
+
+    let txColor = "#38bdf8";
+    let rxColor = "#10b981";
+    let dotColor = "#10b981";
+    let txAreaGrad: CanvasGradient | null = null;
+    let rxAreaGrad: CanvasGradient | null = null;
+    let lastRxGradAlpha = -1;
+
+    const fadeMaskGrad = ctx.createLinearGradient(0, 0, SPARK_VIEW_W, 0);
+    fadeMaskGrad.addColorStop(0, "rgba(255, 255, 255, 0)");
+    fadeMaskGrad.addColorStop(0.14, "rgba(255, 255, 255, 0.7)");
+    fadeMaskGrad.addColorStop(0.25, "rgba(255, 255, 255, 1)");
+    fadeMaskGrad.addColorStop(0.82, "rgba(255, 255, 255, 1)");
+    fadeMaskGrad.addColorStop(0.92, "rgba(255, 255, 255, 0.1)");
+    fadeMaskGrad.addColorStop(0.96, "rgba(255, 255, 255, 0)");
+    fadeMaskGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+
+    const readPaletteColors = () => {
+      const baseColor = getComputedStyle(wrap).color || "#10b981";
+      const readStroke = (el: Element | null, fallback: string) => {
+        if (!el) return fallback;
+        const s = getComputedStyle(el).stroke;
+        return s && s !== "none" ? s : fallback;
+      };
+      const readFill = (el: Element | null, fallback: string) => {
+        if (!el) return fallback;
+        const f = getComputedStyle(el).fill;
+        return f && f !== "none" ? f : fallback;
+      };
+      txColor = readStroke(txProbeRef.current, "#38bdf8");
+      rxColor = readStroke(rxProbeRef.current, baseColor);
+      dotColor = readFill(dotProbeRef.current, rxColor);
+
+      const gTx = ctx.createLinearGradient(0, 15, 0, 70);
+      gTx.addColorStop(0, colorWithAlpha(txColor, 0.35));
+      gTx.addColorStop(1, colorWithAlpha(txColor, 0));
+      txAreaGrad = gTx;
+      rxAreaGrad = null;
+      lastRxGradAlpha = -1;
+    };
+
+    const syncCanvasSize = () => {
+      const cssW = wrap.clientWidth || 52;
+      const cssH = wrap.clientHeight || 38;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const nextW = Math.max(1, Math.round(cssW * dpr));
+      const nextH = Math.max(1, Math.round(cssH * dpr));
+      if (nextW !== pixW || nextH !== pixH) {
+        pixW = nextW;
+        pixH = nextH;
+        canvas.width = pixW;
+        canvas.height = pixH;
+      }
+    };
 
     const stopRaf = () => {
       if (sleepTimer) {
@@ -849,6 +937,96 @@ const BandwidthMicroVisual: React.FC<BandwidthMicroVisualProps> = ({
       }, waitMs);
     };
 
+    const drawFrame = () => {
+      if (pixW <= 0 || pixH <= 0) return;
+      const sRx = trackerRef.current.rxScale;
+      const sTx = trackerRef.current.txScale;
+      const t = timeRef.current;
+
+      for (let i = 0; i < X_POINTS.length; i++) {
+        const x = X_POINTS[i]!;
+        const p1 = (2 * Math.PI * x) / 76 + t * 1.25;
+        const p2 = (2 * Math.PI * x) / 44 + t * 1.85;
+
+        const shapeRx = 0.52 + 0.36 * Math.sin(p1) + 0.16 * Math.sin(p2);
+        const rxH = 6 + 42 * sRx * shapeRx;
+        rxPts[i]!.y = Math.min(68, Math.max(15, 68 - rxH));
+
+        const shapeTx = 0.48 + 0.33 * Math.sin(p1 + 2.3) + 0.18 * Math.sin(p2 - 1.4);
+        const txH = 5 + 35 * sTx * shapeTx;
+        txPts[i]!.y = Math.min(68, Math.max(17, 68 - txH));
+      }
+
+      const rxOpacity = 0.3 + Math.min(0.35, sRx * 0.3);
+      if (!rxAreaGrad || Math.abs(rxOpacity - lastRxGradAlpha) >= 0.015) {
+        lastRxGradAlpha = rxOpacity;
+        const gRx = ctx.createLinearGradient(0, 15, 0, 70);
+        gRx.addColorStop(0, colorWithAlpha(rxColor, rxOpacity));
+        gRx.addColorStop(1, colorWithAlpha(rxColor, 0));
+        rxAreaGrad = gRx;
+      }
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, pixW, pixH);
+      ctx.setTransform(pixW / SPARK_VIEW_W, 0, 0, pixH / SPARK_VIEW_H, 0, 0);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      // 1. TX 填充面积 + 曲线
+      if (txAreaGrad) {
+        ctx.beginPath();
+        traceSplinePath(ctx, txPts);
+        ctx.lineTo(112, 70);
+        ctx.lineTo(0, 70);
+        ctx.closePath();
+        ctx.fillStyle = txAreaGrad;
+        ctx.fill();
+      }
+      ctx.beginPath();
+      traceSplinePath(ctx, txPts);
+      ctx.strokeStyle = txColor;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      // 2. RX 填充面积 + 曲线
+      if (rxAreaGrad) {
+        ctx.beginPath();
+        traceSplinePath(ctx, rxPts);
+        ctx.lineTo(112, 70);
+        ctx.lineTo(0, 70);
+        ctx.closePath();
+        ctx.fillStyle = rxAreaGrad;
+        ctx.fill();
+      }
+      ctx.beginPath();
+      traceSplinePath(ctx, rxPts);
+      ctx.strokeStyle = rxColor;
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+
+      // 3. 左右双向无界平滑渐隐遮罩 (与静态 SVG mask 曲线参数完全一致)
+      ctx.globalCompositeOperation = "destination-in";
+      ctx.fillStyle = fadeMaskGrad;
+      ctx.fillRect(0, 0, SPARK_VIEW_W, SPARK_VIEW_H);
+      ctx.globalCompositeOperation = "source-over";
+
+      // 4. 右侧活跃端点高光粒子与呼吸雷达扩散环：严格咬合 x=96 处采样点 (rxPts[6])
+      const dotY = rxPts[6]!.y;
+      const p = pulsePhaseRef.current;
+      const eased = 1 - Math.pow(1 - p, 2.2);
+      ctx.beginPath();
+      ctx.arc(96, dotY, 3.6 + eased * 6.0, 0, Math.PI * 2);
+      ctx.fillStyle = dotColor;
+      ctx.globalAlpha = 0.4 * (1 - eased);
+      ctx.fill();
+
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      ctx.arc(96, dotY, 3.6, 0, Math.PI * 2);
+      ctx.fillStyle = dotColor;
+      ctx.fill();
+    };
+
     const loop = (now: number) => {
       rafId = 0;
       if (!canRun()) return;
@@ -869,54 +1047,12 @@ const BandwidthMicroVisual: React.FC<BandwidthMicroVisualProps> = ({
       trackerRef.current.txScale += (targetTxScale - trackerRef.current.txScale) * blend;
       trackerRef.current.flowSpeed += (targetSpeed - trackerRef.current.flowSpeed) * blend;
 
-      const sRx = trackerRef.current.rxScale;
-      const sTx = trackerRef.current.txScale;
       const curSpeed = trackerRef.current.flowSpeed;
-
-      // 随网速自适应流速向前推进
       timeRef.current += dt * curSpeed * 1.15;
-      const t = timeRef.current;
+      const pulseDur = Math.max(0.9, 2.4 - curSpeed * 0.6);
+      pulsePhaseRef.current = (pulsePhaseRef.current + dt / pulseDur) % 1;
 
-      for (let i = 0; i < X_POINTS.length; i++) {
-        const x = X_POINTS[i]!;
-        const p1 = (2 * Math.PI * x) / 76 + t * 1.25;
-        const p2 = (2 * Math.PI * x) / 44 + t * 1.85;
-
-        const shapeRx = 0.52 + 0.36 * Math.sin(p1) + 0.16 * Math.sin(p2);
-        const rxH = 6 + 42 * sRx * shapeRx;
-        rxPts[i]!.y = Math.min(68, Math.max(15, 68 - rxH));
-
-        const shapeTx = 0.48 + 0.33 * Math.sin(p1 + 2.3) + 0.18 * Math.sin(p2 - 1.4);
-        const txH = 5 + 35 * sTx * shapeTx;
-        txPts[i]!.y = Math.min(68, Math.max(17, 68 - txH));
-      }
-
-      const rxLineStr = pointsToSplinePath(rxPts);
-      const txLineStr = pointsToSplinePath(txPts);
-
-      txLineRef.current?.setAttribute("d", txLineStr);
-      txAreaRef.current?.setAttribute("d", `${txLineStr} L 112 70 L 0 70 Z`);
-      rxLineRef.current?.setAttribute("d", rxLineStr);
-      rxAreaRef.current?.setAttribute("d", `${rxLineStr} L 112 70 L 0 70 Z`);
-
-      // 右侧高光粒子 Y 坐标：严格咬合在 x=96 处的采样点 (rxPts[6])
-      const dotYStr = rxPts[6]!.y.toFixed(1);
-      dotCircleRef.current?.setAttribute("cy", dotYStr);
-      pulseCircleRef.current?.setAttribute("cy", dotYStr);
-
-      // 仅当显著变化时再写 CSS animationDuration / stop-opacity，避免每帧触发样式失效
-      const pulseDuration = Math.max(0.9, 2.4 - curSpeed * 0.6);
-      if (pulseCircleRef.current && Math.abs(pulseDuration - lastPulseDur) >= 0.08) {
-        lastPulseDur = pulseDuration;
-        pulseCircleRef.current.style.animationDuration = `${pulseDuration.toFixed(2)}s`;
-      }
-
-      const rxOpacity = 0.30 + Math.min(0.35, sRx * 0.3);
-      if (rxStopRef.current && Math.abs(rxOpacity - lastRxOpacity) >= 0.01) {
-        lastRxOpacity = rxOpacity;
-        rxStopRef.current.setAttribute("stop-opacity", rxOpacity.toFixed(2));
-      }
-
+      drawFrame();
       scheduleNext(now);
     };
 
@@ -937,8 +1073,36 @@ const BandwidthMicroVisual: React.FC<BandwidthMicroVisualProps> = ({
     };
     document.addEventListener("visibilitychange", onVisibility);
 
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            syncCanvasSize();
+            drawFrame();
+          })
+        : null;
+    resizeObserver?.observe(wrap);
+
+    const themeObserver =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => {
+            readPaletteColors();
+            drawFrame();
+          })
+        : null;
+    themeObserver?.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-appearance", "data-palette"],
+    });
+    const paletteHost = wrap.closest("[data-palette]");
+    if (paletteHost && paletteHost !== document.documentElement) {
+      themeObserver?.observe(paletteHost, {
+        attributes: true,
+        attributeFilter: ["data-palette"],
+      });
+    }
+
     let observer: IntersectionObserver | null = null;
-    if (typeof IntersectionObserver !== "undefined" && svgRef.current) {
+    if (typeof IntersectionObserver !== "undefined") {
       observer = new IntersectionObserver(
         (entries) => {
           const entry = entries[entries.length - 1];
@@ -949,113 +1113,121 @@ const BandwidthMicroVisual: React.FC<BandwidthMicroVisualProps> = ({
         },
         { rootMargin: "80px 0px" },
       );
-      observer.observe(svgRef.current);
+      observer.observe(wrap);
     }
 
+    syncCanvasSize();
+    readPaletteColors();
+    drawFrame();
     ensureRunning();
 
     return () => {
       stopRaf();
       document.removeEventListener("visibilitychange", onVisibility);
+      resizeObserver?.disconnect();
+      themeObserver?.disconnect();
       observer?.disconnect();
     };
   }, [isStatic]);
 
-  return (
-    <svg
-      ref={svgRef}
-      viewBox="0 0 104 76"
-      className="mao-micro-svg mao-micro-sparkline"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id={gradRxId} x1="0" y1="0" x2="0" y2="1">
-          <stop
-            ref={rxStopRef}
-            offset="0%"
-            stopColor="currentColor"
-            stopOpacity={0.45}
-          />
-          <stop offset="100%" stopColor="currentColor" stopOpacity="0.0" />
-        </linearGradient>
-        <linearGradient id={gradTxId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--traffic-spark-tx, #38bdf8)" stopOpacity="0.35" />
-          <stop offset="100%" stopColor="var(--traffic-spark-tx, #38bdf8)" stopOpacity="0.0" />
-        </linearGradient>
-        {/* 双向无界平滑渐隐遮罩：左侧进入自然消隐，右端在圆点位置 x=96 处彻底收拢淡出为 0 */}
-        <mask id={maskId}>
-          <linearGradient id={`${maskId}-grad`} x1="0" y1="0" x2="104" y2="0" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#fff" stopOpacity="0" />
-            <stop offset="14%" stopColor="#fff" stopOpacity="0.7" />
-            <stop offset="25%" stopColor="#fff" stopOpacity="1" />
-            <stop offset="82%" stopColor="#fff" stopOpacity="1" />
-            <stop offset="92%" stopColor="#fff" stopOpacity="0.1" />
-            <stop offset="96%" stopColor="#fff" stopOpacity="0" />
-            <stop offset="100%" stopColor="#fff" stopOpacity="0" />
+  if (isStatic) {
+    return (
+      <svg
+        viewBox="0 0 104 76"
+        className="mao-micro-svg mao-micro-sparkline"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id={gradRxId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="currentColor" stopOpacity={0.45} />
+            <stop offset="100%" stopColor="currentColor" stopOpacity="0.0" />
           </linearGradient>
-          <rect x="0" y="0" width="104" height="76" fill={`url(#${maskId}-grad)`} />
-        </mask>
-      </defs>
+          <linearGradient id={gradTxId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--traffic-spark-tx, #38bdf8)" stopOpacity="0.35" />
+            <stop offset="100%" stopColor="var(--traffic-spark-tx, #38bdf8)" stopOpacity="0.0" />
+          </linearGradient>
+          <mask id={maskId}>
+            <linearGradient id={`${maskId}-grad`} x1="0" y1="0" x2="104" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#fff" stopOpacity="0" />
+              <stop offset="14%" stopColor="#fff" stopOpacity="0.7" />
+              <stop offset="25%" stopColor="#fff" stopOpacity="1" />
+              <stop offset="82%" stopColor="#fff" stopOpacity="1" />
+              <stop offset="92%" stopColor="#fff" stopOpacity="0.1" />
+              <stop offset="96%" stopColor="#fff" stopOpacity="0" />
+              <stop offset="100%" stopColor="#fff" stopOpacity="0" />
+            </linearGradient>
+            <rect x="0" y="0" width="104" height="76" fill={`url(#${maskId}-grad)`} />
+          </mask>
+        </defs>
 
-      {/* 背景微网格线与底轴线 (受 mask 保护，两端均柔和消隐) */}
-      <g mask={`url(#${maskId})`}>
-        <line x1="0" y1="24" x2="104" y2="24" stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" className="mao-spark-grid" />
-        <line x1="0" y1="48" x2="104" y2="48" stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" className="mao-spark-grid" />
-        <line x1="0" y1="70" x2="104" y2="70" stroke="currentColor" strokeWidth="1.2" className="mao-spark-axis" />
-      </g>
+        <g mask={`url(#${maskId})`}>
+          <line x1="0" y1="24" x2="104" y2="24" stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" className="mao-spark-grid" />
+          <line x1="0" y1="48" x2="104" y2="48" stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" className="mao-spark-grid" />
+          <line x1="0" y1="70" x2="104" y2="70" stroke="currentColor" strokeWidth="1.2" className="mao-spark-axis" />
+        </g>
 
-      {/* 平滑渐隐区域内的动态流体双轨曲面 */}
-      <g mask={`url(#${maskId})`}>
-        {/* 上行流 (TX) 平滑贝塞尔曲面 */}
-        <path
-          ref={txAreaRef}
-          d={staticTxArea}
-          fill={`url(#${gradTxId})`}
-          className="mao-spark-area-tx"
-        />
-        <path
-          ref={txLineRef}
-          d={staticTxLine}
-          fill="none"
-          stroke="var(--traffic-spark-tx, #38bdf8)"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="mao-spark-line-tx"
-        />
+        <g mask={`url(#${maskId})`}>
+          <path d={staticTxArea} fill={`url(#${gradTxId})`} className="mao-spark-area-tx" />
+          <path
+            d={staticTxLine}
+            fill="none"
+            stroke="var(--traffic-spark-tx, #38bdf8)"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="mao-spark-line-tx"
+          />
+          <path d={staticRxArea} fill={`url(#${gradRxId})`} className="mao-spark-area-rx" />
+          <path
+            d={staticRxLine}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="mao-spark-line-rx"
+          />
+        </g>
 
-        {/* 下行流 (RX) 平滑贝塞尔曲面 */}
-        <path
-          ref={rxAreaRef}
-          d={staticRxArea}
-          fill={`url(#${gradRxId})`}
-          className="mao-spark-area-rx"
-        />
-        <path
-          ref={rxLineRef}
-          d={staticRxLine}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="mao-spark-line-rx"
-        />
-      </g>
+        <g className="mao-bandwidth-dot-wrap">
+          <circle cx="96" cy="16" r="3.6" fill="currentColor" className="mao-spark-dot" />
+          <circle cx="96" cy="16" r="7.2" fill="currentColor" className="mao-spark-pulse" />
+        </g>
+      </svg>
+    );
+  }
 
-      {/* 活跃端点高光粒子：锁定在 x=96 处主波峰位置 */}
-      <g className="mao-bandwidth-dot-wrap">
-        <circle ref={dotCircleRef} cx="96" cy="16" r="3.6" fill="currentColor" className="mao-spark-dot" />
-        <circle
-          ref={pulseCircleRef}
-          cx="96"
-          cy="16"
-          r="7.2"
-          fill="currentColor"
-          className="mao-spark-pulse"
-        />
-      </g>
-    </svg>
+  return (
+    <div ref={wrapRef} className="mao-micro-sparkline-stage" aria-hidden="true">
+      {/* 静态背景微网格与配色探针（永不逐帧修改 DOM，零 SVG 回流） */}
+      <svg viewBox="0 0 104 76" className="mao-micro-svg mao-micro-sparkline">
+        <defs>
+          <mask id={maskId}>
+            <linearGradient id={`${maskId}-grad`} x1="0" y1="0" x2="104" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#fff" stopOpacity="0" />
+              <stop offset="14%" stopColor="#fff" stopOpacity="0.7" />
+              <stop offset="25%" stopColor="#fff" stopOpacity="1" />
+              <stop offset="82%" stopColor="#fff" stopOpacity="1" />
+              <stop offset="92%" stopColor="#fff" stopOpacity="0.1" />
+              <stop offset="96%" stopColor="#fff" stopOpacity="0" />
+              <stop offset="100%" stopColor="#fff" stopOpacity="0" />
+            </linearGradient>
+            <rect x="0" y="0" width="104" height="76" fill={`url(#${maskId}-grad)`} />
+          </mask>
+        </defs>
+        <g mask={`url(#${maskId})`}>
+          <line x1="0" y1="24" x2="104" y2="24" stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" className="mao-spark-grid" />
+          <line x1="0" y1="48" x2="104" y2="48" stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" className="mao-spark-grid" />
+          <line x1="0" y1="70" x2="104" y2="70" stroke="currentColor" strokeWidth="1.2" className="mao-spark-axis" />
+        </g>
+        <g style={{ visibility: "hidden" }}>
+          <path ref={txProbeRef} d="M 0 0" fill="none" stroke="var(--traffic-spark-tx, #38bdf8)" className="mao-spark-line-tx" />
+          <path ref={rxProbeRef} d="M 0 0" fill="none" stroke="currentColor" className="mao-spark-line-rx" />
+          <circle ref={dotProbeRef} cx="0" cy="0" r="0" fill="currentColor" className="mao-spark-dot" />
+        </g>
+      </svg>
+      <canvas ref={canvasRef} className="mao-micro-sparkline-canvas" />
+    </div>
   );
 };
 

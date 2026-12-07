@@ -52,7 +52,8 @@
 
 .sao-bg-globe-anchor {
   --bg-globe-size: clamp(620px, 84vmin, 1020px);
-  --bg-globe-bleed-left: 220px;
+  /* 浮标由 overflow: visible DOM 渲染，画布仅保留球体正方形区域，省去 21% 空白像素显存并避免多余覆盖左侧卡片毛玻璃 */
+  --bg-globe-bleed-left: 0px;
   --bg-globe-edge-gap: clamp(18px, 3vmin, 36px);
   --bg-globe-pad-est: clamp(24px, calc(var(--bg-globe-size) * 0.095), 78px);
   --bg-globe-edge-offset: calc(var(--bg-globe-edge-gap) - var(--bg-globe-pad-est));
@@ -230,7 +231,7 @@
 @media (max-width: 1023px) {
   .sao-bg-globe-anchor {
     --bg-globe-size: clamp(460px, 76vmin, 680px);
-    --bg-globe-bleed-left: 170px;
+    --bg-globe-bleed-left: 0px;
     --bg-globe-edge-gap: clamp(14px, 2.5vmin, 26px);
     opacity: 0.86;
   }
@@ -239,7 +240,7 @@
 @media (max-width: 639px) {
   .sao-bg-globe-anchor {
     --bg-globe-size: clamp(340px, 88vw, 440px);
-    --bg-globe-bleed-left: 120px;
+    --bg-globe-bleed-left: 0px;
     --bg-globe-edge-gap: 16px;
     top: 38%;
     bottom: auto;

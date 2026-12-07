@@ -3,7 +3,7 @@ import Lenis from "lenis";
 import { getActiveLenis, setActiveLenis } from "@/services/smoothScroll";
 
 /**
- * Enables silky damped vertical wheel scrolling via Lenis (matching domain.asrootu.si physics).
+ * Enables silky damped vertical wheel scrolling via Lenis.
  * - Stays active across desktop browsers, hybrid touch laptops, and Windows performance presets
  *   (`respectReducedMotion: false`) so wheel smoothing never silently disables itself.
  * - Keeps native 60/120Hz OS touch momentum scrolling on mobile (`syncTouch: false`) while

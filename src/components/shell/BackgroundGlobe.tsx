@@ -27,7 +27,7 @@ import {
  * graticule, elevated intercontinental great-circle data arcs, layered luminous beacons,
  * GPU-composited per-server floating callout pills, and damped horizontal-only spin & glide.
  *
- * Always animates while the tab is visible (matching domain.asrootu.si's ambient canvas policy so
+ * Always animates while the tab is visible (so
  * Windows performance presets or mobile reduced-motion toggles never freeze the globe).
  *
  * Passively reads `wsStore` snapshots without calling `retainStore()` so private or
@@ -136,7 +136,7 @@ const CRUISE_SPEED = 3.2;
 const AIM_OMEGA = 4.0;
 /** Gentle northern orbital framing offset so Northern-Hemisphere hubs sit cleanly below the hero card. */
 const ORBITAL_LAT_OFFSET = 19;
-/** Weighted damped follow during horizontal drag (matching domain.asrootu.si feel). */
+/** Weighted damped follow during horizontal drag. */
 const DRAG_DAMP = 0.32;
 /** Silky long-tail inertia glide damping after pointer release. */
 const GLIDE_DAMP = 0.06;

@@ -2,7 +2,7 @@ import Lenis from "lenis";
 
 let activeLenis: Lenis | null = null;
 
-/** Matching easeInOutQuart curve used on domain.asrootu.si programmatic scroll jumps. */
+/** Smooth easeInOutQuart curve for programmatic scroll jumps. */
 export function easeInOutQuart(t: number): number {
   return t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
 }
@@ -17,7 +17,7 @@ export function getActiveLenis(): Lenis | null {
 
 /**
  * Smoothly scroll a target element toward the viewport center.
- * Uses the active Lenis smooth-scroll instance when mounted (matching domain.asrootu.si),
+ * Uses the active Lenis smooth-scroll instance when mounted,
  * falling back cleanly to native `scrollIntoView` on touch devices or reduced-motion mode.
  */
 export function smoothScrollToElement(el: HTMLElement): void {

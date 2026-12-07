@@ -21,6 +21,38 @@
 </p>
 
 
+## 🌐 本分支增强版说明 (`yinyues2/CFSM-SAO`)
+
+本仓库基于上游 [WAOR/CFSM-SAO](https://github.com/WAOR/CFSM-SAO) `v2.5.1` 维护，在保留原版全部主题视觉与配置能力的基础上，新增交互式 3D 点阵地球背景、Lenis 丝滑滚轮及多项实用监控增强。
+
+### ⚡ 快速安装（CF-Server-Monitor）
+
+无需本地编译，登录 CFSM 后台进入「主题设置 / 主题商店」填入自定义主题地址即可使用：
+
+* **追踪最新构建版（推荐）**：
+  ```text
+  https://github.com/yinyues2/CFSM-SAO/tree/dist
+  ```
+* **锁定当前稳定版 `v2.5.1.4`（防 CDN 缓存）**：
+  ```text
+  https://github.com/yinyues2/CFSM-SAO/tree/c39170610948b88c648829c97e6906e2693e9eb4
+  ```
+* **离线压缩包**：前往 [Releases](https://github.com/yinyues2/CFSM-SAO/releases) 下载 `CFSM-SAO-v2.5.1.4.zip`。
+
+### ✨ 本分支新增特性（v2.5.1.4）
+
+* **交互式 3D 点阵背景地球**：立体球面光照、大气 Fresnel 光晕、经纬网格、洲际大圆弧动态数据光束、在线脉冲信标与 GPU 合成磨砂浮标（一行一节点名、自动防重叠、地平线平滑淡入）。
+* **水平阻尼拖拽与跨端流畅运行**：支持桌面端鼠标与移动端触控纯水平旋转及松手长尾惯性滑行（严格锁定纬度、不干扰页面竖向滚动与卡片/图表交互）；无视 Windows 性能模式 / 移动端减弱动态效果导致的动画冻结，移动端自动降低浮标合成与点阵绘制开销以保障 60/120Hz 滚动流畅度。
+* **城市级精准定位 & 自定义隐藏坐标**：内置全球主流云厂商城市与州/省中英文词典（含国家一致性校验），自动从节点名解析位置；也支持在 CFSM 节点标签中写入 `geo:纬度,经度`（如 `geo:33.68,-117.83`）手动微调坐标，前端会自动隐藏该标签不在卡片展示。
+* **全站 Lenis 丝滑阻尼滚动**：桌面端及混合触控本统一启用平滑阻尼滚轮与热力图点击平滑跳转，移动端保留原生惯性滚动体验。
+* **实用监控补丁**：
+  * 支持逐节点独立的首页延迟线路切换记忆；
+  * 自动隐藏探测目标设为 `0` 的禁用线路；
+  * 新增流量阈值显示开关（兼容双层大卡、经典大卡、紧凑卡与详情页）；
+  * 首页延迟条自动回填最近 6 小时历史数据，避免刚打开页面时空白。
+
+---
+
 ### ✨ 2.5 全新特性
 
 #### 🎨 配色方案
@@ -216,12 +248,13 @@ SAO 主题已上架三端各自的主题生态，均提供便捷的一键安装�
   前往 [Monitor-SAO Releases](https://github.com/WAOR/Monitor-SAO/releases) 下载最新打包产物 `theme.tar.gz`，在后台主题设置页面上传启用。
 
 ### ☁️ CFSM 端 (CF-Server-Monitor)
-* **方式一：主题商店一键启用（推荐）**  
-  登录 CFSM 后台前往「主题商店」，搜索 **SAO** 主题点击启用即可。
-* **方式二：手动添加仓库地址（锁定特定版本）**  
-  在「主题商店」中填入自定义地址安装：
-  - 追踪最新发布版：`https://github.com/WAOR/CFSM-SAO/tree/dist`
-  - 锁定特定 Commit：`https://github.com/WAOR/CFSM-SAO/tree/<40位CommitSHA>`
+* **方式一：使用本分支增强版（带 3D 地球与 Lenis 滚轮）**  
+  在 CFSM 后台主题设置中填入自定义主题地址：
+  - 追踪最新构建版：`https://github.com/yinyues2/CFSM-SAO/tree/dist`
+  - 锁定 `v2.5.1.4` 稳定版：`https://github.com/yinyues2/CFSM-SAO/tree/c39170610948b88c648829c97e6906e2693e9eb4`
+  - 离线包：前往 [Releases](https://github.com/yinyues2/CFSM-SAO/releases) 下载 `CFSM-SAO-v2.5.1.4.zip`
+* **方式二：使用上游原版主题**  
+  登录 CFSM 后台前往「主题商店」搜索 **SAO**，或填入 `https://github.com/WAOR/CFSM-SAO/tree/dist`。
 
 ---
 
@@ -234,6 +267,9 @@ SAO 主题已上架三端各自的主题生态，均提供便捷的一键安装�
 * **[guboysky/LuminaPlus](https://github.com/guboysky/LuminaPlus)**：Monitor 探针平台的移植尝试。
 * **[Montia37/komari-theme-purcarte](https://github.com/Montia37/komari-theme-purcarte)**：动态背景视频的设计与参考素材。
 * **[komari-monitor/komari](https://github.com/komari-monitor/komari)**、**[huilang-me/CF-Server-Monitor](https://github.com/huilang-me/CF-Server-Monitor/)** 与 **[monitor-probe/monitor](https://github.com/monitor-probe/monitor)**：探针监控服务端的作者及社区维护者。
+
+* **[WAOR/CFSM-SAO](https://github.com/WAOR/CFSM-SAO)**：本分支所基于的上游原版 SAO 主题。
+* **[Sa3ura/cfsm-theme-glyphscape](https://github.com/Sa3ura/cfsm-theme-glyphscape)**：3D 点阵地球的 Natural Earth 陆地掩码与球面投影参考（MIT）。
 
 ---
 

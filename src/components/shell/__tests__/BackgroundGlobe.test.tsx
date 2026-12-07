@@ -321,9 +321,7 @@ describe("BackgroundGlobe animation lifecycle, dual-layer elevation, glow boost 
     });
   });
 
-  it("paces ambient cruise without double-sleeping on high-refresh displays and promotes instantly on drag", () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-
+  it("renders continuously at uncapped native display refresh rate (60-240Hz) without throttling", () => {
     const root = createRoot(container);
     act(() => {
       root.render(
@@ -335,55 +333,19 @@ describe("BackgroundGlobe animation lifecycle, dual-layer elevation, glow boost 
 
     const canvas = container.querySelector(".sao-bg-globe-stage canvas") as HTMLCanvasElement;
     setupMobileCanvas(canvas);
-
-    // Exhaust the 2 warmup frames so ambient cruise enters timer-gated ~30fps mode.
-    const t0 = performance.now();
-    const f1 = rafQueue.shift()!;
-    act(() => f1(t0 + 35));
-    const f2 = rafQueue.shift()!;
-    act(() => f2(t0 + 70));
-    expect(rafQueue).toHaveLength(0);
-
-    // Advance timer to wake the ambient timer (~27ms) -> queues a single rAF.
-    act(() => {
-      vi.advanceTimersByTime(28);
-    });
     expect(rafQueue).toHaveLength(1);
 
-    // Simulate a 240Hz VSync arriving slightly early (29ms < 31.5ms): remaining = 2.5ms <= 6ms,
-    // so it must immediately schedule the next rAF rather than sleeping another ~27ms.
-    const earlyFrame = rafQueue.shift()!;
-    act(() => earlyFrame(t0 + 99));
-    expect(rafQueue).toHaveLength(1);
-
-    // Next VSync crosses the 31.5ms threshold and draws, then enters ambient sleep again.
-    const onTimeFrame = rafQueue.shift()!;
-    act(() => onTimeFrame(t0 + 103.5));
-    expect(rafQueue).toHaveLength(0);
-
-    // Starting a horizontal drag during ambient sleep must immediately promote to native-Hz rAF.
-    const openArea = document.createElement("div");
-    container.appendChild(openArea);
-    dispatchPointer(openArea, "pointerdown", {
-      pointerId: 21,
-      pointerType: "mouse",
-      clientX: 325,
-      clientY: 295,
-    });
-    dispatchPointer(window, "pointermove", {
-      pointerId: 21,
-      pointerType: "mouse",
-      clientX: 295,
-      clientY: 295,
-    });
-    expect(rafQueue).toHaveLength(1);
-
-    dispatchPointer(window, "pointerup", {
-      pointerId: 21,
-      pointerType: "mouse",
-      clientX: 295,
-      clientY: 295,
-    });
+    // Simulate 5 consecutive 240Hz VSync frames (~4.17ms apart): every frame must draw and
+    // immediately schedule the next rAF with zero artificial frame-rate cap.
+    let now = performance.now();
+    for (let i = 0; i < 5; i += 1) {
+      now += 4.17;
+      const fn = rafQueue.shift()!;
+      mockCtx.arc.mockClear();
+      act(() => fn(now));
+      expect(mockCtx.arc).toHaveBeenCalled();
+      expect(rafQueue).toHaveLength(1);
+    }
 
     act(() => {
       root.unmount();

@@ -781,8 +781,6 @@ function colorWithAlpha(cssColor: string, alpha: number): string {
   return cssColor;
 }
 
-const BANDWIDTH_FRAME_INTERVAL_MS = 31.5;
-
 const computeBandwidthWaveMetrics = (bytes: number) => {
   if (bytes <= 512) return { scale: 0.22, speedWeight: 0.5 };
   const logVal = Math.log10(bytes / 512) / Math.log10(104857600 / 512); // 0 ~ 1
@@ -842,7 +840,6 @@ const BandwidthMicroVisual: React.FC<BandwidthMicroVisualProps> = ({
     if (!ctx) return;
 
     let rafId = 0;
-    let sleepTimer = 0;
     let lastTimestamp = performance.now();
     let pageVisible =
       typeof document === "undefined" || document.visibilityState !== "hidden";
@@ -909,10 +906,6 @@ const BandwidthMicroVisual: React.FC<BandwidthMicroVisualProps> = ({
     };
 
     const stopRaf = () => {
-      if (sleepTimer) {
-        window.clearTimeout(sleepTimer);
-        sleepTimer = 0;
-      }
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;
@@ -920,22 +913,6 @@ const BandwidthMicroVisual: React.FC<BandwidthMicroVisualProps> = ({
     };
 
     const canRun = () => pageVisible && inViewport;
-
-    const scheduleNext = (refNow = performance.now()) => {
-      if (!canRun() || sleepTimer || rafId) return;
-      const remaining = BANDWIDTH_FRAME_INTERVAL_MS - (refNow - lastTimestamp);
-      if (remaining <= 6) {
-        rafId = requestAnimationFrame(loop);
-        return;
-      }
-      const waitMs = Math.max(4, Math.floor(remaining - 4));
-      sleepTimer = window.setTimeout(() => {
-        sleepTimer = 0;
-        if (canRun() && !rafId) {
-          rafId = requestAnimationFrame(loop);
-        }
-      }, waitMs);
-    };
 
     const drawFrame = () => {
       if (pixW <= 0 || pixH <= 0) return;
@@ -1027,17 +1004,12 @@ const BandwidthMicroVisual: React.FC<BandwidthMicroVisualProps> = ({
       ctx.fill();
     };
 
+    // 直接跟随显示器原生 VSync 帧率（自动适配 60/120/144/165/240Hz），仅在滚离视口或切后台时暂停
     const loop = (now: number) => {
       rafId = 0;
       if (!canRun()) return;
 
-      const elapsedMs = now - lastTimestamp;
-      if (elapsedMs >= 0 && elapsedMs < BANDWIDTH_FRAME_INTERVAL_MS) {
-        scheduleNext(now);
-        return;
-      }
-
-      const dt = Math.min(0.08, Math.max(0, elapsedMs / 1000));
+      const dt = Math.min(0.08, Math.max(0, (now - lastTimestamp) / 1000));
       lastTimestamp = now;
 
       // 帧率无关流体惯性阻尼跟随（等价于 60fps 下的 0.04 步进）
@@ -1053,12 +1025,14 @@ const BandwidthMicroVisual: React.FC<BandwidthMicroVisualProps> = ({
       pulsePhaseRef.current = (pulsePhaseRef.current + dt / pulseDur) % 1;
 
       drawFrame();
-      scheduleNext(now);
+      if (canRun()) {
+        rafId = requestAnimationFrame(loop);
+      }
     };
 
     const ensureRunning = () => {
       if (canRun()) {
-        if (!rafId && !sleepTimer) {
+        if (!rafId) {
           lastTimestamp = performance.now();
           rafId = requestAnimationFrame(loop);
         }

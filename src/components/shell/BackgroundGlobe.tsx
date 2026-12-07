@@ -157,14 +157,6 @@ export const GLOBE_ELEVATE_IDLE_MS = 5000;
 export const GLOBE_RESTORE_FADE_MS = 1400;
 /** Prolonged strong-glow duration (ms) after drag release before easing back to resting glow. */
 export const GLOBE_GLOW_HOLD_MS = 2000;
-/**
- * Ambient background cruise frame interval (~30fps, clean divisor on 60/120Hz displays).
- * At 3.2°/s cruise speed the globe shifts < 0.7 CSS px per 33ms step, visually identical to 60fps
- * while drastically cutting GPU rasterization and backdrop-filter invalidations on high-refresh
- * displays. Any active drag, inertia glide, glow boost, spring aim, or foreground elevation runs
- * uncapped at full native display refresh rate.
- */
-const AMBIENT_FRAME_INTERVAL_MS = 31.5;
 
 /**
  * Top-level UI controls that always keep native pointer/touch behavior even while the globe
@@ -437,12 +429,16 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
 
   const arcs = useMemo<GlobeArc[]>(() => buildGlobeArcs(markers), [markers]);
 
+  // Pre-sort markers once in frame-invariant geographic order (northernmost first) so per-frame
+  // callout separation never allocates or runs localeCompare at 60-240Hz.
   const preparedMarkers = useMemo<PreparedMarker[]>(
     () =>
-      markers.map((marker) => {
-        const [vx, vy, vz] = latLonToVec(marker.lat, marker.lon);
-        return { marker, vx, vy, vz, phase: stableHash(marker.key) };
-      }),
+      [...markers]
+        .sort((a, b) => b.lat - a.lat || a.key.localeCompare(b.key))
+        .map((marker) => {
+          const [vx, vy, vz] = latLonToVec(marker.lat, marker.lon);
+          return { marker, vx, vy, vz, phase: stableHash(marker.key) };
+        }),
     [markers],
   );
 
@@ -491,8 +487,6 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
     let spin = { lon: 0, lat: 0 };
     let colors = readGlobeColors(canvas);
     let raf = 0;
-    let ambientTimer = 0;
-    let ambientWarmupFrames = 0;
     let last = performance.now();
     let pageVisible =
       typeof document === "undefined" || document.visibilityState !== "hidden";
@@ -917,8 +911,12 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       return cachedBackdrop;
     };
 
-    // Persistent per-marker smoothed vertical separation offset (exact non-overshooting Gauss-Seidel).
+    // Persistent per-marker smoothed vertical separation offset (exact non-overshooting Gauss-Seidel)
+    // plus reusable per-frame scratch containers for zero-GC high-refresh (60-240Hz) rendering.
     const calloutSepY = new Map<string, number>();
+    const visibleCalloutKeys = new Set<string>();
+    const calloutItemsScratch: CalloutLayoutItem[] = [];
+    const projectedBeaconsScratch: ProjectedBeacon[] = [];
 
     interface CachedGradients {
       key: string;
@@ -968,8 +966,9 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       const dims = calloutDimsRef.current;
       const stemX = clamp(16 * scale, 14, 21);
 
-      const items: CalloutLayoutItem[] = [];
-      const visibleKeys = new Set<string>();
+      const items = calloutItemsScratch;
+      items.length = 0;
+      visibleCalloutKeys.clear();
 
       for (const b of beacons) {
         if (b.z <= 0.01 || b.marker.nodes.length === 0) continue;
@@ -980,7 +979,7 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
           dim = { w: el.offsetWidth || 120, h: el.offsetHeight || 20 };
           dims.set(b.marker.key, dim);
         }
-        visibleKeys.add(b.marker.key);
+        visibleCalloutKeys.add(b.marker.key);
         const baseX = b.sx - stemX - dim.w;
         const baseY = b.sy - dim.h / 2;
         items.push({
@@ -997,7 +996,7 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
 
       // Hide callouts on the back hemisphere cleanly without reflow.
       for (const [key, el] of els.entries()) {
-        if (!visibleKeys.has(key)) {
+        if (!visibleCalloutKeys.has(key)) {
           hideCalloutEl(el);
           const oel = overlayEls?.get(key);
           if (oel) hideCalloutEl(oel);
@@ -1007,14 +1006,8 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
 
       if (items.length === 0) return;
 
-      // Frame-invariant geographic ordering (northernmost first) so markers never swap priority.
-      items.sort(
-        (a, b) =>
-          b.beacon.marker.lat - a.beacon.marker.lat ||
-          a.beacon.marker.key.localeCompare(b.beacon.marker.key),
-      );
-
       // Continuous non-overshooting symmetric vertical separation (0.50 exact half-overlap).
+      // Items are already in frame-invariant geographic order via pre-sorted preparedMarkers.
       const marginX = 10;
       const marginY = 8;
       for (let iter = 0; iter < 4; iter += 1) {
@@ -1460,7 +1453,8 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       }
 
       // Layered luminous fleet beacons + collect front-facing beacons for GPU-composited callouts
-      const projectedBeacons: ProjectedBeacon[] = [];
+      const projectedBeacons = projectedBeaconsScratch;
+      projectedBeacons.length = 0;
       for (const { marker: m, vx, vy, vz, phase: basePhase } of currentMarkers) {
         const x = vx * cl - vz * sl;
         const z1 = vx * sl + vz * cl;
@@ -1544,10 +1538,6 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
     };
 
     const stopLoop = () => {
-      if (ambientTimer) {
-        window.clearTimeout(ambientTimer);
-        ambientTimer = 0;
-      }
       if (raf) {
         cancelAnimationFrame(raf);
         raf = 0;
@@ -1556,60 +1546,13 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
 
     const canAnimate = () => pageVisible && view.size >= 40;
 
-    const isInteractiveMode = () =>
-      drag.active ||
-      drag.glideActive ||
-      goal !== null ||
-      overlayActive ||
-      glowTarget > 0 ||
-      glowBoost > 0.002 ||
-      Math.abs(steadyLat - view.lat) > 0.05;
-
-    const scheduleNextFrame = (refNow = performance.now()) => {
-      if (!canAnimate()) return;
-      if (isInteractiveMode() || ambientWarmupFrames < 2) {
-        if (!raf) raf = requestAnimationFrame(tick);
-        return;
-      }
-      // During passive 3.2°/s ambient cruise, sleep only for the remaining budget until just
-      // before the next ~30fps frame so 120-240Hz displays neither wake on skipped VSyncs nor
-      // double-sleep if a timer callback lands slightly before the interval boundary.
-      if (ambientTimer || raf) return;
-      const remaining = AMBIENT_FRAME_INTERVAL_MS - (refNow - last);
-      if (remaining <= 6) {
-        raf = requestAnimationFrame(tick);
-        return;
-      }
-      const waitMs = Math.max(4, Math.floor(remaining - 4));
-      ambientTimer = window.setTimeout(() => {
-        ambientTimer = 0;
-        if (canAnimate() && !raf) {
-          raf = requestAnimationFrame(tick);
-        }
-      }, waitMs);
-    };
-
+    // Runs directly on native display VSync (automatically adapts to 60/120/144/165/240Hz).
     const tick = (now: number) => {
       raf = 0;
       if (!canAnimate()) return;
 
-      const interactive = isInteractiveMode();
-      const elapsedMs = now - last;
-      if (!interactive && elapsedMs >= 0 && elapsedMs < AMBIENT_FRAME_INTERVAL_MS) {
-        if (ambientWarmupFrames < 2) {
-          ambientWarmupFrames += 1;
-          if (canAnimate()) raf = requestAnimationFrame(tick);
-        } else {
-          scheduleNextFrame(now);
-        }
-        return;
-      }
-
-      const dt = Math.min(0.06, Math.max(0, elapsedMs / 1000));
+      const dt = Math.min(0.06, Math.max(0, (now - last) / 1000));
       last = now;
-      if (!interactive && ambientWarmupFrames < 2) {
-        ambientWarmupFrames += 1;
-      }
 
       syncFleet();
 
@@ -1675,17 +1618,14 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
 
       draw(now, dt);
 
-      scheduleNextFrame(now);
+      if (canAnimate()) {
+        raf = requestAnimationFrame(tick);
+      }
     };
 
     const ensureRunning = () => {
       if (canAnimate()) {
-        if (isInteractiveMode() && ambientTimer) {
-          // Immediately promote from ambient sleep to native refresh-rate rAF on interaction.
-          window.clearTimeout(ambientTimer);
-          ambientTimer = 0;
-        }
-        if (!raf && !ambientTimer) {
+        if (!raf) {
           last = performance.now();
           raf = requestAnimationFrame(tick);
         }

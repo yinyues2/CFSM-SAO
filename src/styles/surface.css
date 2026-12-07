@@ -8,20 +8,42 @@
   pointer-events: none;
   overflow: hidden;
   contain: layout style paint;
-  opacity: 1;
-  transition: opacity 380ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* 拖动地球时渐显置顶到最顶层，5s 未拖动后经 is-restoring 对称渐隐回落背景层（不消失） */
-.sao-bg-globe-stage.is-elevated {
+/* 顶层纯 GPU 合成镜像层：背景层永远固定 z-index:-1 不动，拖动时本层纯 opacity 0↔1 交叉淡入淡出 */
+.sao-bg-globe-overlay {
+  position: fixed;
+  inset: 0;
   z-index: 150;
-  opacity: 1;
-  transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  overflow: hidden;
+  contain: layout style paint;
+  opacity: 0;
+  visibility: hidden;
+  will-change: opacity;
+  transition:
+    opacity 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0ms linear 460ms;
 }
 
-.sao-bg-globe-stage.is-elevated.is-restoring {
-  opacity: 0.24;
-  transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+.sao-bg-globe-overlay::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(244, 245, 247, 0.22);
+  pointer-events: none;
+}
+
+:root[data-appearance="dark"] .sao-bg-globe-overlay::before {
+  background: rgba(9, 9, 11, 0.28);
+}
+
+.sao-bg-globe-overlay.is-elevated {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0ms linear 0ms;
 }
 
 .sao-bg-globe-anchor {
@@ -35,17 +57,12 @@
   right: var(--bg-globe-edge-offset);
   width: calc(var(--bg-globe-size) + var(--bg-globe-bleed-left));
   height: var(--bg-globe-size);
-  transform: scale(1);
-  transform-origin: calc(100% - var(--bg-globe-size) / 2) 50%;
   opacity: 0.95;
-  transition:
-    opacity 420ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 240ms ease;
 }
 
-.sao-bg-globe-stage.is-elevated:not(.is-restoring) .sao-bg-globe-anchor {
+.sao-bg-globe-overlay .sao-bg-globe-anchor {
   opacity: 1;
-  transform: scale(1.015);
 }
 
 :root[data-appearance="dark"] .sao-bg-globe-anchor {
@@ -148,15 +165,28 @@
   transition: box-shadow 420ms ease;
 }
 
+/* 顶层镜像层浮标关闭 backdrop-filter，保证整层 opacity 交叉淡入淡出全程走纯 GPU 合成通道零卡顿 */
+.sao-bg-globe-overlay .sao-globe-pill {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(255, 255, 255, 0.94);
+}
+
+:root[data-appearance="dark"] .sao-bg-globe-overlay .sao-globe-pill {
+  background: rgba(12, 16, 26, 0.90);
+}
+
 /* 拖动及 2s 强光效保持期：浮标描边与信标同步增辉 */
-.sao-bg-globe-stage.is-glow-boosted .sao-globe-pill {
+.sao-bg-globe-stage.is-glow-boosted .sao-globe-pill,
+.sao-bg-globe-overlay.is-glow-boosted .sao-globe-pill {
   border-color: color-mix(in srgb, var(--globe-marker) 46%, var(--globe-tag-border));
   box-shadow:
     0 4px 16px -2px rgba(15, 23, 42, 0.18),
     0 0 14px -2px var(--globe-glow);
 }
 
-:root[data-appearance="dark"] .sao-bg-globe-stage.is-glow-boosted .sao-globe-pill {
+:root[data-appearance="dark"] .sao-bg-globe-stage.is-glow-boosted .sao-globe-pill,
+:root[data-appearance="dark"] .sao-bg-globe-overlay.is-glow-boosted .sao-globe-pill {
   border-color: color-mix(in srgb, var(--globe-marker) 55%, var(--globe-tag-border));
   box-shadow:
     0 4px 18px -2px rgba(0, 0, 0, 0.56),
@@ -164,7 +194,8 @@
     inset 0 0.5px 0 rgba(255, 255, 255, 0.16);
 }
 
-.sao-bg-globe-stage.is-glow-boosted .sao-globe-pill.is-online .sao-globe-pill-dot {
+.sao-bg-globe-stage.is-glow-boosted .sao-globe-pill.is-online .sao-globe-pill-dot,
+.sao-bg-globe-overlay.is-glow-boosted .sao-globe-pill.is-online .sao-globe-pill-dot {
   box-shadow:
     0 0 0 3.5px color-mix(in srgb, var(--globe-marker) 38%, transparent),
     0 0 10px 1px var(--globe-marker);
@@ -209,9 +240,8 @@
     opacity: 0.76;
   }
 
-  .sao-bg-globe-stage.is-elevated:not(.is-restoring) .sao-bg-globe-anchor {
+  .sao-bg-globe-overlay .sao-bg-globe-anchor {
     opacity: 1;
-    transform: translateY(-50%) scale(1.015);
   }
 
   .sao-globe-pill {
@@ -248,7 +278,8 @@
 }
 
 @media (forced-colors: active) {
-  .sao-bg-globe-stage {
+  .sao-bg-globe-stage,
+  .sao-bg-globe-overlay {
     display: none;
   }
 }
@@ -263,15 +294,6 @@
   cursor: grabbing !important;
   user-select: none !important;
   -webkit-user-select: none !important;
-}
-
-/* 地球置顶展示期间前景卡片轻度退让，突出最顶层球体与节点浮标层次，渐隐时同步恢复 */
-.app-main {
-  transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-:root.is-globe-elevated .app-main {
-  opacity: 0.72;
 }
 
 /* Lenis 平滑滚动协同样式 */

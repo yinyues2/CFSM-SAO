@@ -26,7 +26,11 @@ import {
  * enhanced with sculpted 3D spherical lighting, atmospheric Fresnel glow, fine cartographic
  * graticule, elevated intercontinental great-circle data arcs, layered luminous beacons,
  * GPU-composited per-server floating callout pills, damped horizontal-only spin & glide,
- * drag-triggered foreground elevation with 5s idle auto-restore, and 2s prolonged luminous boost.
+ * dual-layer GPU-composited foreground elevation with 5s idle auto-fadeback, and 2s luminous boost.
+ *
+ * The background stage remains permanently at `z-index: -1` (never invalidating foreground card
+ * `backdrop-filter` passes or triggering synchronous reflows), while a pixel-aligned `z-index: 150`
+ * overlay crossfades purely on the GPU compositor via `opacity: 0 <-> 1`.
  *
  * Always animates while the tab is visible (so Windows performance presets or mobile
  * reduced-motion toggles never freeze the globe).
@@ -147,16 +151,16 @@ const GLIDE_PROJECTION_MS = 260;
 const MAX_GLIDE_DEG = 220;
 /** Max rows per beacon before collapsing into `+N 更多`. */
 const MAX_CALLOUT_ROWS = 6;
-/** Idle time after drag release before elevated globe smoothly fades back to background layer. */
+/** Idle time after drag release before elevated overlay smoothly fades back out. */
 export const GLOBE_ELEVATE_IDLE_MS = 5000;
-/** Fade-out duration (ms) on the top layer before swapping z-index back to background. */
-export const GLOBE_RESTORE_FADE_MS = 420;
+/** GPU opacity fade-out duration (ms) on the top overlay before halting mirror blits. */
+export const GLOBE_RESTORE_FADE_MS = 460;
 /** Prolonged strong-glow duration (ms) after drag release before easing back to resting glow. */
 export const GLOBE_GLOW_HOLD_MS = 2000;
 
 /**
  * Top-level UI controls that always keep native pointer/touch behavior even while the globe
- * is elevated on top of dashboard cards.
+ * overlay is elevated on top of dashboard cards.
  */
 const NON_DRAG_ELEVATED_SELECTOR = [
   "a",
@@ -311,6 +315,53 @@ interface CalloutLayoutItem {
 
 const EMPTY_MARKERS: GlobeMarker[] = [];
 
+function GlobeCalloutsList({
+  markers,
+  elsRef,
+}: {
+  markers: readonly GlobeMarker[];
+  elsRef: React.MutableRefObject<Map<string, HTMLDivElement>>;
+}) {
+  return (
+    <div className="sao-bg-globe-callouts">
+      {markers.map((marker) => {
+        const overflow =
+          marker.nodes.length > MAX_CALLOUT_ROWS
+            ? marker.nodes.length - (MAX_CALLOUT_ROWS - 1)
+            : 0;
+        const shown =
+          overflow > 0 ? marker.nodes.slice(0, MAX_CALLOUT_ROWS - 1) : marker.nodes;
+        const rowCount = shown.length + (overflow > 0 ? 1 : 0);
+        return (
+          <div
+            key={marker.key}
+            ref={(el) => {
+              if (el) elsRef.current.set(marker.key, el);
+              else elsRef.current.delete(marker.key);
+            }}
+            className={`sao-globe-callout${rowCount > 1 ? " is-multi" : ""}`}
+          >
+            {shown.map((node) => (
+              <div
+                key={node.uuid}
+                className={`sao-globe-pill${node.online === true ? " is-online" : " is-offline"}`}
+              >
+                <span className="sao-globe-pill-dot" />
+                <span className="sao-globe-pill-name">{node.name}</span>
+              </div>
+            ))}
+            {overflow > 0 && (
+              <div className="sao-globe-pill is-overflow">
+                <span className="sao-globe-pill-name">+{overflow} 更多</span>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export const BackgroundGlobe = memo(function BackgroundGlobe({
   showMarkers = true,
   loggedIn = false,
@@ -319,8 +370,11 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
   loggedIn?: boolean;
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const overlayCanvasRef = useRef<HTMLCanvasElement>(null);
   const calloutElsRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const overlayCalloutElsRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const calloutDimsRef = useRef<Map<string, { w: number; h: number }>>(new Map());
   const { hiddenNodes } = useThemeSettings();
 
@@ -378,10 +432,13 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
 
   useEffect(() => {
     const stage = stageRef.current;
+    const overlay = overlayRef.current;
     const canvas = canvasRef.current;
-    if (!stage || !canvas) return;
+    const overlayCanvas = overlayCanvasRef.current;
+    if (!stage || !overlay || !canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    const overlayCtx = overlayCanvas?.getContext("2d") ?? null;
 
     const graticule = getGraticuleLines();
 
@@ -395,9 +452,10 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
     let pageVisible =
       typeof document === "undefined" || document.visibilityState !== "hidden";
 
-    // Foreground elevation & prolonged luminous boost state machine (zero React re-renders).
+    // Dual-layer GPU-composited elevation & prolonged luminous boost state (zero React re-renders,
+    // zero forced reflows, zero z-index swaps on the resting background stage).
     let elevState: "resting" | "elevated" | "restoring" = "resting";
-    let elevMix = 0;
+    let overlayActive = false;
     let elevateIdleTimer = 0;
     let restoreFadeTimer = 0;
 
@@ -423,10 +481,34 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       }
     };
 
+    const syncOverlayCalloutsSnapshot = () => {
+      const srcEls = calloutElsRef.current;
+      const dstEls = overlayCalloutElsRef.current;
+      for (const [key, dst] of dstEls.entries()) {
+        const src = srcEls.get(key);
+        if (!src) continue;
+        if (dst.style.transform !== src.style.transform) dst.style.transform = src.style.transform;
+        if (dst.style.opacity !== src.style.opacity) dst.style.opacity = src.style.opacity;
+        if (dst.style.zIndex !== src.style.zIndex) dst.style.zIndex = src.style.zIndex;
+      }
+    };
+
+    const blitOverlayCanvas = () => {
+      if (!overlayCanvas || !overlayCtx || canvas.width <= 0 || canvas.height <= 0) return;
+      if (overlayCanvas.width !== canvas.width || overlayCanvas.height !== canvas.height) {
+        overlayCanvas.width = canvas.width;
+        overlayCanvas.height = canvas.height;
+      }
+      overlayCtx.setTransform(1, 0, 0, 1, 0, 0);
+      overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+      overlayCtx.drawImage(canvas, 0, 0);
+    };
+
     const igniteStrongGlow = () => {
       clearGlowTimer();
       glowTarget = 1;
       stage.classList.add("is-glow-boosted");
+      overlay.classList.add("is-glow-boosted");
     };
 
     const scheduleGlowRecovery = () => {
@@ -435,28 +517,23 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
         glowHoldTimer = 0;
         glowTarget = 0;
         stage.classList.remove("is-glow-boosted");
+        overlay.classList.remove("is-glow-boosted");
       }, GLOBE_GLOW_HOLD_MS);
     };
 
     const enterElevatedLayer = () => {
       clearElevateTimers();
-      if (elevState === "resting") {
-        elevState = "elevated";
-        // Seed initial opacity matching frosted visibility behind cards (~24%) so z-index lift fades cleanly.
-        stage.style.transition = "none";
-        stage.style.opacity = "0.24";
-        stage.classList.remove("is-restoring");
-        stage.classList.add("is-elevated");
-        void stage.offsetWidth;
-        stage.style.transition = "";
-        stage.style.opacity = "";
-        document.documentElement.classList.add("is-globe-elevated");
-      } else if (elevState === "restoring") {
-        // Seamlessly reverse an in-progress fade-out right back to full elevated opacity.
-        elevState = "elevated";
-        stage.classList.remove("is-restoring");
-        document.documentElement.classList.add("is-globe-elevated");
+      const wasInactive = !overlayActive;
+      overlayActive = true;
+      elevState = "elevated";
+      if (wasInactive) {
+        // Populate mirror canvas & callout transforms BEFORE raising opacity so frame 0 is crisp.
+        blitOverlayCanvas();
+        syncOverlayCalloutsSnapshot();
       }
+      overlay.classList.remove("is-restoring");
+      overlay.classList.add("is-elevated");
+      document.documentElement.classList.add("is-globe-elevated");
     };
 
     const scheduleElevateRestore = () => {
@@ -466,18 +543,21 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
         elevateIdleTimer = 0;
         if (elevState !== "elevated") return;
         elevState = "restoring";
-        stage.classList.add("is-restoring");
+        // Pure GPU opacity 1 -> 0 fade on the overlay while the resting background globe stays
+        // permanently at z-index: -1 underneath — zero blink, zero disappearance, zero reflow!
+        overlay.classList.remove("is-elevated");
+        overlay.classList.add("is-restoring");
         document.documentElement.classList.remove("is-globe-elevated");
 
         restoreFadeTimer = window.setTimeout(() => {
           restoreFadeTimer = 0;
           elevState = "resting";
-          // At opacity 0.24 on z-index 150, alpha over frosted cards matches z-index -1 at opacity 1:
-          // hand back directly without ever dropping to opacity 0 or vanishing.
-          stage.style.transition = "none";
-          stage.classList.remove("is-elevated", "is-restoring");
-          void stage.offsetWidth;
-          stage.style.transition = "";
+          overlayActive = false;
+          overlay.classList.remove("is-restoring");
+          if (overlayCanvas && overlayCtx && overlayCanvas.width > 0 && overlayCanvas.height > 0) {
+            overlayCtx.setTransform(1, 0, 0, 1, 0, 0);
+            overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+          }
         }, GLOBE_RESTORE_FADE_MS);
       }, GLOBE_ELEVATE_IDLE_MS);
     };
@@ -643,6 +723,7 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       glow: number,
     ) => {
       const els = calloutElsRef.current;
+      const overlayEls = overlayActive ? overlayCalloutElsRef.current : null;
       const dims = calloutDimsRef.current;
       const stemX = clamp(16 * scale, 14, 21);
 
@@ -678,6 +759,10 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
         if (!visibleKeys.has(key)) {
           if (el.style.opacity !== "0") {
             el.style.opacity = "0";
+          }
+          const oel = overlayEls?.get(key);
+          if (oel && oel.style.opacity !== "0") {
+            oel.style.opacity = "0";
           }
           calloutSepY.delete(key);
         }
@@ -741,14 +826,19 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
         const drawY = item.baseY + smoothSep;
 
         // GPU subpixel-composited transform eliminates vertical text hinting shimmer along arcs.
-        item.el.style.transform = `translate3d(${drawX.toFixed(3)}px, ${drawY.toFixed(3)}px, 0)`;
+        const nextTransform = `translate3d(${drawX.toFixed(3)}px, ${drawY.toFixed(3)}px, 0)`;
         const nextOpacity = vis.toFixed(3);
-        if (item.el.style.opacity !== nextOpacity) {
-          item.el.style.opacity = nextOpacity;
-        }
         const nextZ = String(Math.round(b.z * 100));
-        if (item.el.style.zIndex !== nextZ) {
-          item.el.style.zIndex = nextZ;
+
+        item.el.style.transform = nextTransform;
+        if (item.el.style.opacity !== nextOpacity) item.el.style.opacity = nextOpacity;
+        if (item.el.style.zIndex !== nextZ) item.el.style.zIndex = nextZ;
+
+        const oel = overlayEls?.get(b.marker.key);
+        if (oel) {
+          oel.style.transform = nextTransform;
+          if (oel.style.opacity !== nextOpacity) oel.style.opacity = nextOpacity;
+          if (oel.style.zIndex !== nextZ) oel.style.zIndex = nextZ;
         }
 
         if (vis <= 0.01) continue;
@@ -866,13 +956,6 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       // Sphere volume
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      if (!colors.dark && elevMix > 0.01) {
-        ctx.save();
-        ctx.globalAlpha = elevMix * 0.42;
-        ctx.fillStyle = "rgba(246, 249, 254, 0.96)";
-        ctx.fill();
-        ctx.restore();
-      }
       ctx.fillStyle = cachedGrad.sphereBody;
       ctx.fill();
       ctx.fillStyle = cachedGrad.innerSpec;
@@ -1194,6 +1277,11 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
 
       // Update GPU-composited server callout positions + leader lines
       positionCallouts(projectedBeacons, scale, dt, glow);
+
+      // Single fast GPU blit into top mirror canvas ONLY while overlay is active/fading.
+      if (overlayActive) {
+        blitOverlayCanvas();
+      }
     };
 
     const stopLoop = () => {
@@ -1217,10 +1305,6 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       const glowRate = glowTarget > glowBoost ? 9.5 : 2.6;
       glowBoost += (glowTarget - glowBoost) * (1 - Math.exp(-dt * glowRate));
       if (glowTarget === 0 && glowBoost < 0.002) glowBoost = 0;
-
-      const elevTarget = elevState === "elevated" ? 1 : 0;
-      elevMix += (elevTarget - elevMix) * (1 - Math.exp(-dt * 7.5));
-      if (elevTarget === 0 && elevMix < 0.002) elevMix = 0;
 
       const f = Math.min(dt * 1000, 64) / 16.667;
       if (drag.active) {
@@ -1488,6 +1572,10 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
         view.width = cssW;
         canvas.width = w;
         canvas.height = h;
+        if (overlayCanvas && overlayActive) {
+          overlayCanvas.width = w;
+          overlayCanvas.height = h;
+        }
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         cachedGrad = null;
         syncFleet();
@@ -1564,9 +1652,8 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
       setGlobeHover(false);
       setGlobeDraggingClass(false);
       document.documentElement.classList.remove("is-globe-elevated");
-      stage.classList.remove("is-elevated", "is-restoring", "is-glow-boosted");
-      stage.style.transition = "";
-      stage.style.opacity = "";
+      stage.classList.remove("is-glow-boosted");
+      overlay.classList.remove("is-elevated", "is-restoring", "is-glow-boosted");
       resizeObserver?.disconnect();
       themeObserver?.disconnect();
       window.removeEventListener("resize", resize);
@@ -1585,46 +1672,19 @@ export const BackgroundGlobe = memo(function BackgroundGlobe({
   }, []);
 
   return (
-    <div ref={stageRef} className="sao-bg-globe-stage" aria-hidden="true">
-      <div className="sao-bg-globe-anchor">
-        <canvas ref={canvasRef} className="sao-bg-globe-canvas" />
-        <div className="sao-bg-globe-callouts">
-          {markers.map((marker) => {
-            const overflow =
-              marker.nodes.length > MAX_CALLOUT_ROWS
-                ? marker.nodes.length - (MAX_CALLOUT_ROWS - 1)
-                : 0;
-            const shown =
-              overflow > 0 ? marker.nodes.slice(0, MAX_CALLOUT_ROWS - 1) : marker.nodes;
-            const rowCount = shown.length + (overflow > 0 ? 1 : 0);
-            return (
-              <div
-                key={marker.key}
-                ref={(el) => {
-                  if (el) calloutElsRef.current.set(marker.key, el);
-                  else calloutElsRef.current.delete(marker.key);
-                }}
-                className={`sao-globe-callout${rowCount > 1 ? " is-multi" : ""}`}
-              >
-                {shown.map((node) => (
-                  <div
-                    key={node.uuid}
-                    className={`sao-globe-pill${node.online === true ? " is-online" : " is-offline"}`}
-                  >
-                    <span className="sao-globe-pill-dot" />
-                    <span className="sao-globe-pill-name">{node.name}</span>
-                  </div>
-                ))}
-                {overflow > 0 && (
-                  <div className="sao-globe-pill is-overflow">
-                    <span className="sao-globe-pill-name">+{overflow} 更多</span>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+    <>
+      <div ref={stageRef} className="sao-bg-globe-stage" aria-hidden="true">
+        <div className="sao-bg-globe-anchor">
+          <canvas ref={canvasRef} className="sao-bg-globe-canvas" />
+          <GlobeCalloutsList markers={markers} elsRef={calloutElsRef} />
         </div>
       </div>
-    </div>
+      <div ref={overlayRef} className="sao-bg-globe-overlay" aria-hidden="true">
+        <div className="sao-bg-globe-anchor">
+          <canvas ref={overlayCanvasRef} className="sao-bg-globe-canvas" />
+          <GlobeCalloutsList markers={markers} elsRef={overlayCalloutElsRef} />
+        </div>
+      </div>
+    </>
   );
 });

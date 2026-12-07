@@ -36,7 +36,7 @@ function createMockCanvasContext() {
   };
 }
 
-describe("BackgroundGlobe animation lifecycle, elevation, glow boost & touch interaction", () => {
+describe("BackgroundGlobe animation lifecycle, dual-layer elevation, glow boost & touch interaction", () => {
   let container: HTMLDivElement;
   let rafQueue: Array<FrameRequestCallback>;
   let resizeCallback: ResizeObserverCallback | null;
@@ -148,7 +148,7 @@ describe("BackgroundGlobe animation lifecycle, elevation, glow boost & touch int
       );
     });
 
-    const canvas = container.querySelector("canvas")!;
+    const canvas = container.querySelector(".sao-bg-globe-stage canvas") as HTMLCanvasElement;
     expect(canvas).toBeTruthy();
     expect(rafQueue).toHaveLength(0);
 
@@ -176,7 +176,7 @@ describe("BackgroundGlobe animation lifecycle, elevation, glow boost & touch int
       );
     });
 
-    const canvas = container.querySelector("canvas")!;
+    const canvas = container.querySelector(".sao-bg-globe-stage canvas") as HTMLCanvasElement;
     setupMobileCanvas(canvas);
 
     // Globe center is gx = 0 + 520 - 195 = 325, gy = 100 + 195 = 295.
@@ -223,7 +223,7 @@ describe("BackgroundGlobe animation lifecycle, elevation, glow boost & touch int
     });
   });
 
-  it("elevates to topmost layer on drag, holds strong glow for 2s, resets timers on re-drag, and fades back after 5s idle", () => {
+  it("crossfades top mirror overlay without moving background stage, holds 2s glow, and fades out after 5s idle", () => {
     vi.useFakeTimers();
 
     const root = createRoot(container);
@@ -236,7 +236,8 @@ describe("BackgroundGlobe animation lifecycle, elevation, glow boost & touch int
     });
 
     const stage = container.querySelector(".sao-bg-globe-stage") as HTMLDivElement;
-    const canvas = container.querySelector("canvas")!;
+    const overlay = container.querySelector(".sao-bg-globe-overlay") as HTMLDivElement;
+    const canvas = container.querySelector(".sao-bg-globe-stage canvas") as HTMLCanvasElement;
     setupMobileCanvas(canvas);
 
     const openArea = document.createElement("div");
@@ -245,14 +246,15 @@ describe("BackgroundGlobe animation lifecycle, elevation, glow boost & touch int
     // Simple click without horizontal drag must NOT elevate or boost glow.
     dispatchPointer(openArea, "pointerdown", { pointerId: 10, pointerType: "mouse", clientX: 325, clientY: 295 });
     dispatchPointer(window, "pointerup", { pointerId: 10, pointerType: "mouse", clientX: 325, clientY: 295 });
-    expect(stage.classList.contains("is-elevated")).toBe(false);
+    expect(overlay.classList.contains("is-elevated")).toBe(false);
     expect(stage.classList.contains("is-glow-boosted")).toBe(false);
 
-    // Horizontal drag elevates to topmost layer and activates strong glow.
+    // Horizontal drag fades in the top overlay while keeping background stage untouched.
     dispatchPointer(openArea, "pointerdown", { pointerId: 11, pointerType: "mouse", clientX: 325, clientY: 295 });
     dispatchPointer(window, "pointermove", { pointerId: 11, pointerType: "mouse", clientX: 290, clientY: 295 });
-    expect(stage.classList.contains("is-elevated")).toBe(true);
-    expect(stage.classList.contains("is-glow-boosted")).toBe(true);
+    expect(overlay.classList.contains("is-elevated")).toBe(true);
+    expect(overlay.classList.contains("is-glow-boosted")).toBe(true);
+    expect(stage.classList.contains("is-elevated")).toBe(false);
     expect(document.documentElement.classList.contains("is-globe-elevated")).toBe(true);
 
     // Release starts 2s glow hold and 5s idle elevation timer.
@@ -261,15 +263,15 @@ describe("BackgroundGlobe animation lifecycle, elevation, glow boost & touch int
     act(() => {
       vi.advanceTimersByTime(GLOBE_GLOW_HOLD_MS - 100);
     });
-    expect(stage.classList.contains("is-glow-boosted")).toBe(true);
-    expect(stage.classList.contains("is-elevated")).toBe(true);
+    expect(overlay.classList.contains("is-glow-boosted")).toBe(true);
+    expect(overlay.classList.contains("is-elevated")).toBe(true);
 
-    // At 2s after release, strong glow recovers while globe stays elevated.
+    // At 2s after release, strong glow recovers while overlay stays elevated.
     act(() => {
       vi.advanceTimersByTime(100);
     });
-    expect(stage.classList.contains("is-glow-boosted")).toBe(false);
-    expect(stage.classList.contains("is-elevated")).toBe(true);
+    expect(overlay.classList.contains("is-glow-boosted")).toBe(false);
+    expect(overlay.classList.contains("is-elevated")).toBe(true);
 
     // Re-dragging at 3.5s (even over a server card!) resets the 5s countdown and re-ignites 2s glow.
     const card = document.createElement("div");
@@ -281,32 +283,32 @@ describe("BackgroundGlobe animation lifecycle, elevation, glow boost & touch int
     });
     dispatchPointer(card, "pointerdown", { pointerId: 12, pointerType: "mouse", clientX: 325, clientY: 295 });
     dispatchPointer(window, "pointermove", { pointerId: 12, pointerType: "mouse", clientX: 360, clientY: 295 });
-    expect(stage.classList.contains("is-elevated")).toBe(true);
-    expect(stage.classList.contains("is-glow-boosted")).toBe(true);
+    expect(overlay.classList.contains("is-elevated")).toBe(true);
+    expect(overlay.classList.contains("is-glow-boosted")).toBe(true);
     dispatchPointer(window, "pointerup", { pointerId: 12, pointerType: "mouse", clientX: 360, clientY: 295 });
 
     // After 4.9s idle, still elevated and not restoring yet.
     act(() => {
       vi.advanceTimersByTime(GLOBE_ELEVATE_IDLE_MS - 100);
     });
-    expect(stage.classList.contains("is-glow-boosted")).toBe(false);
-    expect(stage.classList.contains("is-elevated")).toBe(true);
-    expect(stage.classList.contains("is-restoring")).toBe(false);
+    expect(overlay.classList.contains("is-glow-boosted")).toBe(false);
+    expect(overlay.classList.contains("is-elevated")).toBe(true);
+    expect(overlay.classList.contains("is-restoring")).toBe(false);
 
-    // At 5.0s idle, begins fade-out restore transition.
+    // At 5.0s idle, overlay smoothly fades 1 -> 0 while background stage remains visible underneath.
     act(() => {
       vi.advanceTimersByTime(100);
     });
-    expect(stage.classList.contains("is-elevated")).toBe(true);
-    expect(stage.classList.contains("is-restoring")).toBe(true);
+    expect(overlay.classList.contains("is-elevated")).toBe(false);
+    expect(overlay.classList.contains("is-restoring")).toBe(true);
     expect(document.documentElement.classList.contains("is-globe-elevated")).toBe(false);
 
-    // After fade-out completes, returns cleanly to background layer.
+    // After fade-out completes, restoring class clears cleanly.
     act(() => {
       vi.advanceTimersByTime(GLOBE_RESTORE_FADE_MS);
     });
-    expect(stage.classList.contains("is-elevated")).toBe(false);
-    expect(stage.classList.contains("is-restoring")).toBe(false);
+    expect(overlay.classList.contains("is-elevated")).toBe(false);
+    expect(overlay.classList.contains("is-restoring")).toBe(false);
 
     act(() => {
       root.unmount();

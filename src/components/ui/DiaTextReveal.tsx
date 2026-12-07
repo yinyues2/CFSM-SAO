@@ -71,12 +71,12 @@ export const DiaTextReveal = React.memo(function DiaTextReveal({
         </span>
       )}
 
-      {/* 2. Aurora Text Layer */}
+      {/* 2. Aurora Text Layer (双相位静态渐变 + 纯 GPU opacity 交叉淡化，零逐帧 background-position 重绘) */}
       {mode !== "repeat-sweep" && (
         <span
-          className={`aurora-text-layer col-start-1 row-start-1 inline-block ${
-            mode === "reveal-then-aurora" ? "aurora-text-layer-animated" : ""
-          } ${mode === "aurora-only" ? "aurora-text-layer-only" : ""}`}
+          className={`aurora-text-group col-start-1 row-start-1 inline-grid place-items-start ${
+            mode === "reveal-then-aurora" ? "aurora-text-group-fade-in" : ""
+          }`}
           style={
             {
               "--aurora-speed": `${auroraSpeed}s`,
@@ -86,7 +86,19 @@ export const DiaTextReveal = React.memo(function DiaTextReveal({
             } as React.CSSProperties
           }
         >
-          {content}
+          <span
+            className={`aurora-text-layer col-start-1 row-start-1 inline-block ${
+              mode === "reveal-then-aurora" ? "aurora-text-layer-animated" : ""
+            } ${mode === "aurora-only" ? "aurora-text-layer-only" : ""}`}
+          >
+            {content}
+          </span>
+          <span
+            aria-hidden="true"
+            className="aurora-text-layer aurora-text-layer-phase col-start-1 row-start-1 inline-block"
+          >
+            {content}
+          </span>
         </span>
       )}
     </span>

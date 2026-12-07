@@ -305,6 +305,8 @@ function HomeOverviewCards({
   const [isClusterFlipped, setIsClusterFlipped] = useState(false);
 
   const isDefaultMatrix = clusterOverviewMode === "nodes";
+  const isMatrixFaceActive = isDefaultMatrix ? !isClusterFlipped : isClusterFlipped;
+  const isClassicFaceActive = !isMatrixFaceActive;
 
   // 趋势大盘面（Classic 模式：在线百分比、节点块/进度条、实时流量趋势图）
   const renderClassicClusterFace = () => (
@@ -409,6 +411,7 @@ function HomeOverviewCards({
       <OverviewTrafficChart
         netUp={overview.netUp}
         netDown={overview.netDown}
+        active={isClassicFaceActive}
       />
     </div>
   );
@@ -462,6 +465,7 @@ function HomeOverviewCards({
             bootAnimation={matrixBootAnimation}
             bootEffect={matrixBootEffect}
             customPattern={matrixCustomPattern}
+            paused={!isMatrixFaceActive}
           />
         </div>
       </div>

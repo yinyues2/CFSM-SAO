@@ -27,6 +27,7 @@ interface ClusterHeatmapProps {
   bootAnimation?: boolean;
   bootEffect?: MatrixBootEffect;
   customPattern?: number[] | null;
+  paused?: boolean;
 }
 
 interface MockSlot {
@@ -119,6 +120,7 @@ export const ClusterHeatmap = memo(function ClusterHeatmap({
   bootAnimation = true,
   bootEffect = "laser-scan",
   customPattern = null,
+  paused = false,
 }: ClusterHeatmapProps) {
   const [hoverInfo, setHoverInfo] = useState<HoverState | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -287,15 +289,33 @@ export const ClusterHeatmap = memo(function ClusterHeatmap({
   const hoverInfoRef = useRef<HoverState | null>(null);
   hoverInfoRef.current = hoverInfo;
 
+  // 滚离首屏视口时暂停模拟槽位流转，避免屏幕外无效状态更新与重绘
+  const inViewportRef = useRef(true);
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[entries.length - 1];
+        if (entry) {
+          inViewportRef.current = entry.isIntersecting;
+        }
+      },
+      { rootMargin: "80px 0px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   // 灵动呼吸时钟：页面载入后每隔 1.6s 随机挑选 8~16 个机位灵动流转，生动展现机房脉搏
   useEffect(() => {
-    if (!mockFill || emptySlotsCount <= 0 || bootPhase !== "idle") {
+    if (!mockFill || emptySlotsCount <= 0 || bootPhase !== "idle" || paused) {
       return;
     }
 
     const intervalTimer = setInterval(() => {
-      // 页面处于后台标签页时不消耗 CPU
-      if (typeof document !== "undefined" && document.hidden) {
+      // 页面处于后台标签页或滚离视口时不消耗 CPU
+      if ((typeof document !== "undefined" && document.hidden) || !inViewportRef.current) {
         return;
       }
 
@@ -349,7 +369,7 @@ export const ClusterHeatmap = memo(function ClusterHeatmap({
     }, 1600);
 
     return () => clearInterval(intervalTimer);
-  }, [mockFill, emptySlotsCount, bootPhase, generateMockSlot]);
+  }, [mockFill, emptySlotsCount, bootPhase, paused, generateMockSlot]);
 
   // 根据单元格一维序号返回开屏动画样式类
   const getBootAnimationClass = (cellIndex: number): string => {

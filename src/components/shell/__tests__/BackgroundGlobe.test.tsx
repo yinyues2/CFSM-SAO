@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import * as wsStore from "@/services/wsStore";
 import {
   BackgroundGlobe,
   GLOBE_ELEVATE_IDLE_MS,
@@ -303,12 +304,109 @@ describe("BackgroundGlobe animation lifecycle, dual-layer elevation, glow boost 
     expect(overlay.classList.contains("is-restoring")).toBe(true);
     expect(document.documentElement.classList.contains("is-globe-elevated")).toBe(false);
 
-    // After fade-out completes, restoring class clears cleanly.
+    // After fade-out completes, restoring class clears cleanly and overlay backing store is released.
+    const overlayCanvas = container.querySelector(
+      ".sao-bg-globe-overlay canvas",
+    ) as HTMLCanvasElement;
     act(() => {
       vi.advanceTimersByTime(GLOBE_RESTORE_FADE_MS);
     });
     expect(overlay.classList.contains("is-elevated")).toBe(false);
     expect(overlay.classList.contains("is-restoring")).toBe(false);
+    expect(overlayCanvas.width).toBe(0);
+    expect(overlayCanvas.height).toBe(0);
+
+    act(() => {
+      root.unmount();
+    });
+  });
+
+  it("paces ambient cruise without double-sleeping on high-refresh displays and promotes instantly on drag", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+
+    const root = createRoot(container);
+    act(() => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <BackgroundGlobe showMarkers={false} />
+        </QueryClientProvider>,
+      );
+    });
+
+    const canvas = container.querySelector(".sao-bg-globe-stage canvas") as HTMLCanvasElement;
+    setupMobileCanvas(canvas);
+
+    // Exhaust the 2 warmup frames so ambient cruise enters timer-gated ~30fps mode.
+    const t0 = performance.now();
+    const f1 = rafQueue.shift()!;
+    act(() => f1(t0 + 35));
+    const f2 = rafQueue.shift()!;
+    act(() => f2(t0 + 70));
+    expect(rafQueue).toHaveLength(0);
+
+    // Advance timer to wake the ambient timer (~27ms) -> queues a single rAF.
+    act(() => {
+      vi.advanceTimersByTime(28);
+    });
+    expect(rafQueue).toHaveLength(1);
+
+    // Simulate a 240Hz VSync arriving slightly early (29ms < 31.5ms): remaining = 2.5ms <= 6ms,
+    // so it must immediately schedule the next rAF rather than sleeping another ~27ms.
+    const earlyFrame = rafQueue.shift()!;
+    act(() => earlyFrame(t0 + 99));
+    expect(rafQueue).toHaveLength(1);
+
+    // Next VSync crosses the 31.5ms threshold and draws, then enters ambient sleep again.
+    const onTimeFrame = rafQueue.shift()!;
+    act(() => onTimeFrame(t0 + 103.5));
+    expect(rafQueue).toHaveLength(0);
+
+    // Starting a horizontal drag during ambient sleep must immediately promote to native-Hz rAF.
+    const openArea = document.createElement("div");
+    container.appendChild(openArea);
+    dispatchPointer(openArea, "pointerdown", {
+      pointerId: 21,
+      pointerType: "mouse",
+      clientX: 325,
+      clientY: 295,
+    });
+    dispatchPointer(window, "pointermove", {
+      pointerId: 21,
+      pointerType: "mouse",
+      clientX: 295,
+      clientY: 295,
+    });
+    expect(rafQueue).toHaveLength(1);
+
+    dispatchPointer(window, "pointerup", {
+      pointerId: 21,
+      pointerType: "mouse",
+      clientX: 295,
+      clientY: 295,
+    });
+
+    act(() => {
+      root.unmount();
+    });
+  });
+
+  it("subscribes only to online-status & meta slices instead of 1Hz home metric summaries", () => {
+    const homeSubSpy = vi.spyOn(wsStore, "subscribeHomeNodeSummaries");
+    const onlineSubSpy = vi.spyOn(wsStore, "subscribeNodeOnlineSummaries");
+    const allNodesSubSpy = vi.spyOn(wsStore, "subscribeAllNodes");
+
+    const root = createRoot(container);
+    act(() => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <BackgroundGlobe showMarkers />
+        </QueryClientProvider>,
+      );
+    });
+
+    expect(homeSubSpy).not.toHaveBeenCalled();
+    expect(onlineSubSpy).toHaveBeenCalledTimes(1);
+    expect(allNodesSubSpy).toHaveBeenCalledTimes(1);
 
     act(() => {
       root.unmount();

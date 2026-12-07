@@ -83,6 +83,7 @@ describe("useSmoothScroll", () => {
     const inst = lenisMocks.instances[0]!;
     expect(inst.options.smoothWheel).toBe(true);
     expect(inst.options.syncTouch).toBe(false);
+    expect(inst.options.autoRaf).toBe(true);
     expect(inst.options.respectReducedMotion).toBe(false);
     expect(inst.options.lerp).toBe(0.06);
     expect(inst.options.wheelMultiplier).toBe(1.25);

@@ -58,6 +58,14 @@
 
 .tilted-card:not(.is-animating) .tilted-card__face.is-hidden-face {
   opacity: 0 !important;
+  contain: strict;
+}
+
+.tilted-card:not(.is-animating) .tilted-card__face.is-hidden-face,
+.tilted-card:not(.is-animating) .tilted-card__face.is-hidden-face *,
+.tilted-card:not(.is-animating) .tilted-card__face.is-hidden-face *::before,
+.tilted-card:not(.is-animating) .tilted-card__face.is-hidden-face *::after {
+  animation-play-state: paused !important;
 }
 
 /* 活跃面自然撑开容器，隐藏面以绝对定位贴合，避免移动端高差导致大片空白 */

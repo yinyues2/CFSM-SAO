@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import type { OverviewCardId, OverviewMicroVisualMode } from "@/types/cfsm";
 import { getLossTier } from "@/utils/carrierLoss";
 import { CURRENCY_SYMBOLS, type CostTargetCurrency } from "@/utils/cost";
@@ -741,6 +741,17 @@ function pointsToSplinePath(pts: Array<{ x: number; y: number }>): string {
   return segs.join(" ");
 }
 
+const BANDWIDTH_FRAME_INTERVAL_MS = 31.5;
+
+const computeBandwidthWaveMetrics = (bytes: number) => {
+  if (bytes <= 512) return { scale: 0.22, speedWeight: 0.5 };
+  const logVal = Math.log10(bytes / 512) / Math.log10(104857600 / 512); // 0 ~ 1
+  const clamped = Math.min(1.0, Math.max(0, logVal));
+  const scale = 0.22 + clamped * 0.93; // 0.22 ~ 1.15
+  const speedWeight = 0.5 + clamped * 1.8; // 0.5x ~ 2.3x
+  return { scale, speedWeight };
+};
+
 const BandwidthMicroVisual: React.FC<BandwidthMicroVisualProps> = ({
   metric,
   isStatic,
@@ -757,24 +768,23 @@ const BandwidthMicroVisual: React.FC<BandwidthMicroVisualProps> = ({
   const staticRxArea = "M 0 70 L 0 62 C 12 60, 16 52, 24 48 C 32 44, 36 40, 44 34 C 52 28, 58 44, 66 42 C 74 40, 78 24, 88 18 C 94 14, 98 16, 100 16 C 104 16, 108 20, 112 24 L 112 70 Z";
   const staticRxLine = "M 0 62 C 12 60, 16 52, 24 48 C 32 44, 36 40, 44 34 C 52 28, 58 44, 66 42 C 74 40, 78 24, 88 18 C 94 14, 98 16, 100 16 C 104 16, 108 20, 112 24";
 
-  // 动态模式下的曲线状态 (以静态形状为基准平滑过渡)
-  const [dynState, setDynState] = useState<{
-    txLine: string;
-    txArea: string;
-    rxLine: string;
-    rxArea: string;
-    dotY: number;
-    pulseDuration: number;
-    rxOpacity: number;
-  }>({
-    txLine: staticTxLine,
-    txArea: staticTxArea,
-    rxLine: staticRxLine,
-    rxArea: staticRxArea,
-    dotY: 16,
-    pulseDuration: 2.0,
-    rxOpacity: 0.45,
-  });
+  // 直接操作 SVG DOM ref，杜绝每帧 React setState 引发全量协调与高频样式重算/回流
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const txAreaRef = useRef<SVGPathElement | null>(null);
+  const txLineRef = useRef<SVGPathElement | null>(null);
+  const rxAreaRef = useRef<SVGPathElement | null>(null);
+  const rxLineRef = useRef<SVGPathElement | null>(null);
+  const rxStopRef = useRef<SVGStopElement | null>(null);
+  const dotCircleRef = useRef<SVGCircleElement | null>(null);
+  const pulseCircleRef = useRef<SVGCircleElement | null>(null);
+
+  // 目标网速写入 ref，WS 每秒推流时平滑收敛而不撕裂重建 rAF 循环
+  const targetsRef = useRef({ txScale: 0.55, rxScale: 0.65, flowSpeed: 1.0 });
+  const txMetrics = computeBandwidthWaveMetrics(Math.max(0, netUp));
+  const rxMetrics = computeBandwidthWaveMetrics(Math.max(0, netDown));
+  targetsRef.current.txScale = txMetrics.scale;
+  targetsRef.current.rxScale = rxMetrics.scale;
+  targetsRef.current.flowSpeed = Math.max(txMetrics.speedWeight, rxMetrics.speedWeight);
 
   // 真实网速缩放与流速平滑阻尼跟踪
   const trackerRef = useRef({
@@ -783,42 +793,81 @@ const BandwidthMicroVisual: React.FC<BandwidthMicroVisualProps> = ({
     flowSpeed: 1.0,
   });
   const timeRef = useRef(0);
-  const animFrameRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (isStatic) return;
+    if (isStatic) {
+      txAreaRef.current?.setAttribute("d", staticTxArea);
+      txLineRef.current?.setAttribute("d", staticTxLine);
+      rxAreaRef.current?.setAttribute("d", staticRxArea);
+      rxLineRef.current?.setAttribute("d", staticRxLine);
+      rxStopRef.current?.setAttribute("stop-opacity", "0.45");
+      dotCircleRef.current?.setAttribute("cy", "16");
+      pulseCircleRef.current?.setAttribute("cy", "16");
+      if (pulseCircleRef.current) pulseCircleRef.current.style.animationDuration = "";
+      return;
+    }
 
-    // 对数层级映射：
-    // 0 ~ 50 KB/s:    微弱待机 (scale 0.22 ~ 0.35, speed 0.5x, 波形平缓慢速沉在下方)
-    // 100 KB/s ~ 2MB: 常规业务 (scale 0.45 ~ 0.70, speed 1.0x ~ 1.3x, 自然游动交织)
-    // 10MB ~ 100MB+:  高速/暴增 (scale 0.85 ~ 1.15, speed 1.8x ~ 2.4x, 耸立如大浪，奔腾流过)
-    const computeMetrics = (bytes: number) => {
-      if (bytes <= 512) return { scale: 0.22, speedWeight: 0.5 };
-      const logVal = Math.log10(bytes / 512) / Math.log10(104857600 / 512); // 0 ~ 1
-      const clamped = Math.min(1.0, Math.max(0, logVal));
-      const scale = 0.22 + clamped * 0.93; // 0.22 ~ 1.15
-      const speedWeight = 0.5 + clamped * 1.8; // 0.5x ~ 2.3x
-      return { scale, speedWeight };
+    let rafId = 0;
+    let sleepTimer = 0;
+    let lastTimestamp = performance.now();
+    let lastPulseDur = -1;
+    let lastRxOpacity = -1;
+    let pageVisible =
+      typeof document === "undefined" || document.visibilityState !== "hidden";
+    let inViewport = true;
+
+    // 预分配采样点数组，零逐帧对象分配
+    const rxPts = X_POINTS.map((x) => ({ x, y: 40 }));
+    const txPts = X_POINTS.map((x) => ({ x, y: 40 }));
+
+    const stopRaf = () => {
+      if (sleepTimer) {
+        window.clearTimeout(sleepTimer);
+        sleepTimer = 0;
+      }
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
     };
 
-    const txMetrics = computeMetrics(Math.max(0, netUp));
-    const rxMetrics = computeMetrics(Math.max(0, netDown));
+    const canRun = () => pageVisible && inViewport;
 
-    const targetTxScale = txMetrics.scale;
-    const targetRxScale = rxMetrics.scale;
-    // 综合流速取上下行活跃度较高的一侧驱动
-    const targetSpeed = Math.max(txMetrics.speedWeight, rxMetrics.speedWeight);
-
-    let lastTimestamp = performance.now();
+    const scheduleNext = (refNow = performance.now()) => {
+      if (!canRun() || sleepTimer || rafId) return;
+      const remaining = BANDWIDTH_FRAME_INTERVAL_MS - (refNow - lastTimestamp);
+      if (remaining <= 6) {
+        rafId = requestAnimationFrame(loop);
+        return;
+      }
+      const waitMs = Math.max(4, Math.floor(remaining - 4));
+      sleepTimer = window.setTimeout(() => {
+        sleepTimer = 0;
+        if (canRun() && !rafId) {
+          rafId = requestAnimationFrame(loop);
+        }
+      }, waitMs);
+    };
 
     const loop = (now: number) => {
-      const dt = Math.min(0.08, (now - lastTimestamp) / 1000);
+      rafId = 0;
+      if (!canRun()) return;
+
+      const elapsedMs = now - lastTimestamp;
+      if (elapsedMs >= 0 && elapsedMs < BANDWIDTH_FRAME_INTERVAL_MS) {
+        scheduleNext(now);
+        return;
+      }
+
+      const dt = Math.min(0.08, Math.max(0, elapsedMs / 1000));
       lastTimestamp = now;
 
-      // 流体惯性阻尼跟随 (0.04 极平滑追随，确保毫无数值跳变突兀感)
-      trackerRef.current.rxScale += (targetRxScale - trackerRef.current.rxScale) * 0.04;
-      trackerRef.current.txScale += (targetTxScale - trackerRef.current.txScale) * 0.04;
-      trackerRef.current.flowSpeed += (targetSpeed - trackerRef.current.flowSpeed) * 0.04;
+      // 帧率无关流体惯性阻尼跟随（等价于 60fps 下的 0.04 步进）
+      const blend = 1 - Math.exp(-dt * 2.45);
+      const { txScale: targetTxScale, rxScale: targetRxScale, flowSpeed: targetSpeed } = targetsRef.current;
+      trackerRef.current.rxScale += (targetRxScale - trackerRef.current.rxScale) * blend;
+      trackerRef.current.txScale += (targetTxScale - trackerRef.current.txScale) * blend;
+      trackerRef.current.flowSpeed += (targetSpeed - trackerRef.current.flowSpeed) * blend;
 
       const sRx = trackerRef.current.rxScale;
       const sTx = trackerRef.current.txScale;
@@ -828,72 +877,93 @@ const BandwidthMicroVisual: React.FC<BandwidthMicroVisualProps> = ({
       timeRef.current += dt * curSpeed * 1.15;
       const t = timeRef.current;
 
-      // 计算 7 采样点的实时物理坐标
-      const rxPts: Array<{ x: number; y: number }> = [];
-      const txPts: Array<{ x: number; y: number }> = [];
-
       for (let i = 0; i < X_POINTS.length; i++) {
-        const x = X_POINTS[i];
-        // 相位沿 -x 方向平移，营造流体向左滚动的视觉欺骗
+        const x = X_POINTS[i]!;
         const p1 = (2 * Math.PI * x) / 76 + t * 1.25;
         const p2 = (2 * Math.PI * x) / 44 + t * 1.85;
 
-        // RX (下行, 主紫色波)：
-        // 低速时 rxH 约 8px（贴底平缓），高速时可达 50px（直冲顶部虚线 Y=16）
         const shapeRx = 0.52 + 0.36 * Math.sin(p1) + 0.16 * Math.sin(p2);
         const rxH = 6 + 42 * sRx * shapeRx;
-        const yRx = Math.min(68, Math.max(15, 68 - rxH));
-        rxPts.push({ x, y: yRx });
+        rxPts[i]!.y = Math.min(68, Math.max(15, 68 - rxH));
 
-        // TX (上行, 青蓝波)：
-        // 与 RX 产生相差，交替穿插交错
         const shapeTx = 0.48 + 0.33 * Math.sin(p1 + 2.3) + 0.18 * Math.sin(p2 - 1.4);
         const txH = 5 + 35 * sTx * shapeTx;
-        const yTx = Math.min(68, Math.max(17, 68 - txH));
-        txPts.push({ x, y: yTx });
+        txPts[i]!.y = Math.min(68, Math.max(17, 68 - txH));
       }
 
       const rxLineStr = pointsToSplinePath(rxPts);
       const txLineStr = pointsToSplinePath(txPts);
-      const rxAreaStr = `${rxLineStr} L 112 70 L 0 70 Z`;
-      const txAreaStr = `${txLineStr} L 112 70 L 0 70 Z`;
 
-      // 右侧高光粒子 Y 坐标：严格咬合在 x=100 处的采样点 (倒数第 2 个点 rxPts[6])
-      const dotPt = rxPts.find((p) => Math.abs(p.x - 96) < 4) || rxPts[rxPts.length - 2] || rxPts[rxPts.length - 1];
-      const currentDotY = dotPt.y;
+      txLineRef.current?.setAttribute("d", txLineStr);
+      txAreaRef.current?.setAttribute("d", `${txLineStr} L 112 70 L 0 70 Z`);
+      rxLineRef.current?.setAttribute("d", rxLineStr);
+      rxAreaRef.current?.setAttribute("d", `${rxLineStr} L 112 70 L 0 70 Z`);
 
-      // 脉冲光晕与渐变辉光动态感应带宽
+      // 右侧高光粒子 Y 坐标：严格咬合在 x=96 处的采样点 (rxPts[6])
+      const dotYStr = rxPts[6]!.y.toFixed(1);
+      dotCircleRef.current?.setAttribute("cy", dotYStr);
+      pulseCircleRef.current?.setAttribute("cy", dotYStr);
+
+      // 仅当显著变化时再写 CSS animationDuration / stop-opacity，避免每帧触发样式失效
       const pulseDuration = Math.max(0.9, 2.4 - curSpeed * 0.6);
+      if (pulseCircleRef.current && Math.abs(pulseDuration - lastPulseDur) >= 0.08) {
+        lastPulseDur = pulseDuration;
+        pulseCircleRef.current.style.animationDuration = `${pulseDuration.toFixed(2)}s`;
+      }
+
       const rxOpacity = 0.30 + Math.min(0.35, sRx * 0.3);
+      if (rxStopRef.current && Math.abs(rxOpacity - lastRxOpacity) >= 0.01) {
+        lastRxOpacity = rxOpacity;
+        rxStopRef.current.setAttribute("stop-opacity", rxOpacity.toFixed(2));
+      }
 
-      setDynState({
-        txLine: txLineStr,
-        txArea: txAreaStr,
-        rxLine: rxLineStr,
-        rxArea: rxAreaStr,
-        dotY: currentDotY,
-        pulseDuration,
-        rxOpacity,
-      });
-
-      animFrameRef.current = requestAnimationFrame(loop);
+      scheduleNext(now);
     };
 
-    animFrameRef.current = requestAnimationFrame(loop);
+    const ensureRunning = () => {
+      if (canRun()) {
+        if (!rafId && !sleepTimer) {
+          lastTimestamp = performance.now();
+          rafId = requestAnimationFrame(loop);
+        }
+      } else {
+        stopRaf();
+      }
+    };
+
+    const onVisibility = () => {
+      pageVisible = document.visibilityState !== "hidden";
+      ensureRunning();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined" && svgRef.current) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[entries.length - 1];
+          if (entry) {
+            inViewport = entry.isIntersecting;
+            ensureRunning();
+          }
+        },
+        { rootMargin: "80px 0px" },
+      );
+      observer.observe(svgRef.current);
+    }
+
+    ensureRunning();
 
     return () => {
-      if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+      stopRaf();
+      document.removeEventListener("visibilitychange", onVisibility);
+      observer?.disconnect();
     };
-  }, [isStatic, netUp, netDown]);
-
-  const txArea = isStatic ? staticTxArea : dynState.txArea;
-  const txLine = isStatic ? staticTxLine : dynState.txLine;
-  const rxArea = isStatic ? staticRxArea : dynState.rxArea;
-  const rxLine = isStatic ? staticRxLine : dynState.rxLine;
-  const dotY = isStatic ? 16 : dynState.dotY;
+  }, [isStatic]);
 
   return (
     <svg
+      ref={svgRef}
       viewBox="0 0 104 76"
       className="mao-micro-svg mao-micro-sparkline"
       aria-hidden="true"
@@ -901,9 +971,10 @@ const BandwidthMicroVisual: React.FC<BandwidthMicroVisualProps> = ({
       <defs>
         <linearGradient id={gradRxId} x1="0" y1="0" x2="0" y2="1">
           <stop
+            ref={rxStopRef}
             offset="0%"
             stopColor="currentColor"
-            stopOpacity={isStatic ? 0.45 : dynState.rxOpacity}
+            stopOpacity={0.45}
           />
           <stop offset="100%" stopColor="currentColor" stopOpacity="0.0" />
         </linearGradient>
@@ -937,12 +1008,14 @@ const BandwidthMicroVisual: React.FC<BandwidthMicroVisualProps> = ({
       <g mask={`url(#${maskId})`}>
         {/* 上行流 (TX) 平滑贝塞尔曲面 */}
         <path
-          d={txArea}
+          ref={txAreaRef}
+          d={staticTxArea}
           fill={`url(#${gradTxId})`}
           className="mao-spark-area-tx"
         />
         <path
-          d={txLine}
+          ref={txLineRef}
+          d={staticTxLine}
           fill="none"
           stroke="var(--traffic-spark-tx, #38bdf8)"
           strokeWidth="2.4"
@@ -953,12 +1026,14 @@ const BandwidthMicroVisual: React.FC<BandwidthMicroVisualProps> = ({
 
         {/* 下行流 (RX) 平滑贝塞尔曲面 */}
         <path
-          d={rxArea}
+          ref={rxAreaRef}
+          d={staticRxArea}
           fill={`url(#${gradRxId})`}
           className="mao-spark-area-rx"
         />
         <path
-          d={rxLine}
+          ref={rxLineRef}
+          d={staticRxLine}
           fill="none"
           stroke="currentColor"
           strokeWidth="2.8"
@@ -970,14 +1045,14 @@ const BandwidthMicroVisual: React.FC<BandwidthMicroVisualProps> = ({
 
       {/* 活跃端点高光粒子：锁定在 x=96 处主波峰位置 */}
       <g className="mao-bandwidth-dot-wrap">
-        <circle cx="96" cy={dotY} r="3.6" fill="currentColor" className="mao-spark-dot" />
+        <circle ref={dotCircleRef} cx="96" cy="16" r="3.6" fill="currentColor" className="mao-spark-dot" />
         <circle
+          ref={pulseCircleRef}
           cx="96"
-          cy={dotY}
+          cy="16"
           r="7.2"
           fill="currentColor"
           className="mao-spark-pulse"
-          style={isStatic ? undefined : { animationDuration: `${dynState.pulseDuration.toFixed(2)}s` }}
         />
       </g>
     </svg>

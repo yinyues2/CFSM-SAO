@@ -363,17 +363,14 @@
   }
 }
 
-@keyframes aurora-text-flow {
-  0% {
-    background-position: 0% 50%;
+@keyframes aurora-text-crossfade {
+  0%,
+  100% {
+    opacity: 0;
   }
 
   50% {
-    background-position: 100% 50%;
-  }
-
-  100% {
-    background-position: 0% 50%;
+    opacity: 1;
   }
 }
 
@@ -421,25 +418,38 @@
   animation: dia-text-reveal-sweep var(--dia-duration, 3.5s) cubic-bezier(0.35, 0, 0.25, 1) var(--dia-delay, 0s) infinite;
 }
 
-.aurora-text-layer-animated {
-  background-image: var(--aurora-gradient, linear-gradient(135deg, #c679c4 0%, #fa3d1d 25%, #ffb005 50%, #8b5cf6 75%, #0358f7 90%, #c679c4 100%));
-  background-size: 250% 250%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  opacity: 0;
-  animation:
-    aurora-fade-in 1.0s ease-in-out calc(var(--dia-delay, 0.2s) + var(--dia-duration, 2.5s) - 0.8s) 1 forwards,
-    aurora-text-flow var(--aurora-speed, 8s) ease-in-out infinite;
+.aurora-text-group {
+  grid-column: 1 / 2;
+  grid-row: 1 / 2;
+  display: inline-grid;
+  place-items: start;
 }
 
+.aurora-text-group-fade-in {
+  opacity: 0;
+  animation: aurora-fade-in 1.0s ease-in-out calc(var(--dia-delay, 0.2s) + var(--dia-duration, 2.5s) - 0.8s) 1 forwards;
+}
+
+.aurora-text-layer-animated,
 .aurora-text-layer-only {
   background-image: var(--aurora-gradient, linear-gradient(135deg, #c679c4 0%, #fa3d1d 25%, #ffb005 50%, #8b5cf6 75%, #0358f7 90%, #c679c4 100%));
   background-size: 250% 250%;
+  background-position: 0% 50%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: aurora-text-flow var(--aurora-speed, 8s) ease-in-out infinite;
+}
+
+.aurora-text-layer-phase {
+  background-image: var(--aurora-gradient, linear-gradient(135deg, #c679c4 0%, #fa3d1d 25%, #ffb005 50%, #8b5cf6 75%, #0358f7 90%, #c679c4 100%));
+  background-size: 250% 250%;
+  background-position: 100% 50%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  pointer-events: none;
+  opacity: 0;
+  animation: aurora-text-crossfade var(--aurora-speed, 8s) ease-in-out infinite;
 }
 
 /* 云雾抹茶 (aurora)：开屏扫光与常态昵称流光动效 (深色模式) */
@@ -725,7 +735,11 @@
   min-height: 96px;
   height: 100%;
   box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.04);
-  transition: all 180ms ease;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
 }
 
 :root[data-appearance="dark"] .mao-stat-card {
@@ -1355,7 +1369,7 @@
   stroke-linejoin: round;
 }
 
-/* 拟真荧光深缓微呼吸：波形常态完整存在，以 5.5s 极缓节奏轻柔呼吸，不晃眼、不机械重复 */
+/* 拟真荧光深缓微呼吸：固定静态 blur 半径 + 纯 GPU opacity 呼吸，杜绝每帧高斯模糊重光栅化 */
 .mao-ecg-glow {
   fill: none;
   stroke: currentColor;
@@ -1363,7 +1377,7 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   opacity: 0.22;
-  filter: blur(1.5px);
+  filter: blur(1.6px);
   animation: sao-ecg-ambient-glow 5.5s ease-in-out infinite;
   transition: opacity 0.3s ease, filter 0.3s ease;
 }
@@ -1382,11 +1396,9 @@
 @keyframes sao-ecg-ambient-glow {
   0%, 100% {
     opacity: 0.16;
-    filter: blur(1px);
   }
   50% {
-    opacity: 0.42;
-    filter: blur(2.2px);
+    opacity: 0.46;
   }
 }
 
@@ -1422,6 +1434,7 @@
 .mao-stat-card[data-metric="bandwidth"] .mao-stat-visual {
   width: 52px;
   height: 38px;
+  contain: strict;
 }
 
 .mao-spark-area-rx,
@@ -2381,7 +2394,7 @@
   position: relative;
   appearance: none;
   -webkit-appearance: none;
-  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, filter 120ms ease, opacity 120ms ease;
+  transition: background-color 180ms ease, box-shadow 180ms ease, filter 120ms ease, opacity 120ms ease;
 }
 
 :root[data-appearance="dark"] .mao-heatmap-cell {
@@ -4339,22 +4352,6 @@
   background: color-mix(in srgb, #ef4444 16%, transparent);
 }
 
-.mao-progress-container[data-palette="eva"] .overview-card-rating.is-bandwidth-badge[data-rating-level="0"] .mao-status-dot {
-  animation-name: bandwidth-pulse-eva-0;
-}
-
-.mao-progress-container[data-palette="eva"] .overview-card-rating.is-bandwidth-badge[data-rating-level="1"] .mao-status-dot {
-  animation-name: bandwidth-pulse-eva-1;
-}
-
-.mao-progress-container[data-palette="eva"] .overview-card-rating.is-bandwidth-badge[data-rating-level="2"] .mao-status-dot {
-  animation-name: bandwidth-pulse-eva-2;
-}
-
-.mao-progress-container[data-palette="eva"] .overview-card-rating.is-bandwidth-badge[data-rating-level="3"] .mao-status-dot {
-  animation-name: bandwidth-pulse-eva-3;
-}
-
 /* 命运石之门：带宽评级徽章专属配色（冷阴极休眠灰 -> 初级辉光琥珀 -> 高能炽热电离金 -> 超频赤红） */
 .mao-progress-container[data-palette="divergence"] .overview-card-rating.is-bandwidth-badge[data-rating-level="0"] {
   --badge-color: #78716c;
@@ -4420,22 +4417,6 @@
   background: color-mix(in srgb, #f43f5e 18%, transparent);
 }
 
-.mao-progress-container[data-palette="divergence"] .overview-card-rating.is-bandwidth-badge[data-rating-level="0"] .mao-status-dot {
-  animation-name: bandwidth-pulse-div-0;
-}
-
-.mao-progress-container[data-palette="divergence"] .overview-card-rating.is-bandwidth-badge[data-rating-level="1"] .mao-status-dot {
-  animation-name: bandwidth-pulse-div-1;
-}
-
-.mao-progress-container[data-palette="divergence"] .overview-card-rating.is-bandwidth-badge[data-rating-level="2"] .mao-status-dot {
-  animation-name: bandwidth-pulse-div-2;
-}
-
-.mao-progress-container[data-palette="divergence"] .overview-card-rating.is-bandwidth-badge[data-rating-level="3"] .mao-status-dot {
-  animation-name: bandwidth-pulse-div-3;
-}
-
 /* 云雾抹茶：带宽评级徽章统一采用 LIGHT 等级标准抹茶配色（全阶梯统一风格） */
 [data-palette="aurora"] .overview-card-rating.is-bandwidth-badge,
 [data-palette="aurora"] .overview-card-rating.is-bandwidth-badge[data-rating-level],
@@ -4459,14 +4440,7 @@
   background: color-mix(in srgb, #82dd2d 16%, transparent);
 }
 
-[data-palette="aurora"] .overview-card-rating.is-bandwidth-badge .mao-status-dot,
-[data-palette="aurora"] .overview-card-rating.is-bandwidth-badge[data-rating-level] .mao-status-dot,
-.mao-progress-container[data-palette="aurora"] .overview-card-rating.is-bandwidth-badge .mao-status-dot,
-.mao-progress-container[data-palette="aurora"] .overview-card-rating.is-bandwidth-badge[data-rating-level] .mao-status-dot {
-  animation-name: bandwidth-pulse-aurora;
-}
-
-/* 指示圆点呼吸闪烁效果：位置绝对钉死在左侧 9px 槽位，杜绝跟随评级文字长短发生水平位移与缩进抖动 */
+/* 指示圆点呼吸闪烁效果：位置绝对钉死在左侧 9px 槽位，使用纯 GPU 合成 opacity + 伪元素光晕缩放，零主线程 box-shadow 重绘 */
 .overview-card-rating.is-bandwidth-badge .mao-status-dot {
   position: absolute;
   left: 9px;
@@ -4476,228 +4450,75 @@
   border-radius: 999px;
   background: currentColor;
   flex-shrink: 0;
-  will-change: opacity, box-shadow;
-  animation-duration: 2s;
+  animation-name: bandwidth-dot-breathe !important;
+  animation-duration: var(--bw-pulse-dur, 2s);
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.overview-card-rating.is-bandwidth-badge .mao-status-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  box-shadow: 0 0 5px 1.5px var(--badge-glow, currentColor);
+  opacity: 0;
+  transform: scale(0.75);
+  animation-name: bandwidth-halo-breathe;
+  animation-duration: var(--bw-pulse-dur, 2s);
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
 }
 
 .overview-card-rating.is-bandwidth-badge[data-rating-level="0"] .mao-status-dot {
-  animation-name: bandwidth-pulse-0;
-  animation-duration: 3.2s;
+  --bw-pulse-dur: 3.2s;
   /* 闲置：舒缓低频呼吸 */
 }
 
 .overview-card-rating.is-bandwidth-badge[data-rating-level="1"] .mao-status-dot {
-  animation-name: bandwidth-pulse-1;
-  animation-duration: 2.0s;
+  --bw-pulse-dur: 2.0s;
   /* 轻载：标准节奏 */
 }
 
 .overview-card-rating.is-bandwidth-badge[data-rating-level="2"] .mao-status-dot {
-  animation-name: bandwidth-pulse-2;
-  animation-duration: 1.1s;
+  --bw-pulse-dur: 1.1s;
   /* 活跃：高频跳动 */
 }
 
 .overview-card-rating.is-bandwidth-badge[data-rating-level="3"] .mao-status-dot {
-  animation-name: bandwidth-pulse-3;
-  animation-duration: 0.55s;
+  --bw-pulse-dur: 0.55s;
   /* 爆发：极速警示脉冲 */
 }
 
-/* 等级 0：正常/闲置 翠绿光晕 */
-@keyframes bandwidth-pulse-0 {
-
+@keyframes bandwidth-dot-breathe {
   0%,
   100% {
     opacity: 1;
-    box-shadow: 0 0 0 0 rgba(47, 158, 101, 0.6);
   }
 
   50% {
-    opacity: 0.28;
-    box-shadow: 0 0 5px 1.5px rgba(47, 158, 101, 0.35);
+    opacity: 0.32;
   }
 }
 
-/* 等级 1：轻载 主题蓝/青光晕 */
-@keyframes bandwidth-pulse-1 {
-
+@keyframes bandwidth-halo-breathe {
   0%,
   100% {
-    opacity: 1;
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-500) 60%, transparent);
+    opacity: 0;
+    transform: scale(0.75);
   }
 
   50% {
-    opacity: 0.28;
-    box-shadow: 0 0 5px 1.5px color-mix(in srgb, var(--accent-500) 35%, transparent);
-  }
-}
-
-/* 等级 2：活跃 橙黄暖色光晕 (绝不串色为绿) */
-@keyframes bandwidth-pulse-2 {
-
-  0%,
-  100% {
-    opacity: 1;
-    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.6);
-  }
-
-  50% {
-    opacity: 0.28;
-    box-shadow: 0 0 5px 1.5px rgba(245, 158, 11, 0.4);
-  }
-}
-
-/* 等级 3：SURGE 爆发 玫红/警示粉红光晕 (绝不串色为绿) */
-@keyframes bandwidth-pulse-3 {
-
-  0%,
-  100% {
-    opacity: 1;
-    box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.65);
-  }
-
-  50% {
-    opacity: 0.28;
-    box-shadow: 0 0 5px 1.5px rgba(244, 63, 94, 0.45);
-  }
-}
-
-/* EVA 初号机：带宽指示灯专属同步脉冲 */
-@keyframes bandwidth-pulse-eva-0 {
-
-  0%,
-  100% {
-    opacity: 1;
-    box-shadow: 0 0 0 0 var(--badge-glow, rgba(124, 58, 237, 0.45));
-  }
-
-  50% {
-    opacity: 0.35;
-    box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(124, 58, 237, 0.45));
-  }
-}
-
-@keyframes bandwidth-pulse-eva-1 {
-
-  0%,
-  100% {
-    opacity: 1;
-    box-shadow: 0 0 0 0 var(--badge-glow, rgba(5, 150, 105, 0.45));
-  }
-
-  50% {
-    opacity: 0.35;
-    box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(5, 150, 105, 0.45));
-  }
-}
-
-@keyframes bandwidth-pulse-eva-2 {
-
-  0%,
-  100% {
-    opacity: 1;
-    box-shadow: 0 0 0 0 var(--badge-glow, rgba(234, 88, 12, 0.45));
-  }
-
-  50% {
-    opacity: 0.35;
-    box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(234, 88, 12, 0.45));
-  }
-}
-
-@keyframes bandwidth-pulse-eva-3 {
-
-  0%,
-  100% {
-    opacity: 1;
-    box-shadow: 0 0 0 0 var(--badge-glow, rgba(220, 38, 38, 0.45));
-  }
-
-  50% {
-    opacity: 0.35;
-    box-shadow: 0 0 6px 2px var(--badge-glow, rgba(220, 38, 38, 0.45));
-  }
-}
-
-/* 命运石之门：带宽指示灯专属同步脉冲 */
-@keyframes bandwidth-pulse-div-0 {
-
-  0%,
-  100% {
-    opacity: 1;
-    box-shadow: 0 0 0 0 var(--badge-glow, rgba(168, 162, 158, 0.45));
-  }
-
-  50% {
-    opacity: 0.35;
-    box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(168, 162, 158, 0.45));
-  }
-}
-
-@keyframes bandwidth-pulse-div-1 {
-
-  0%,
-  100% {
-    opacity: 1;
-    box-shadow: 0 0 0 0 var(--badge-glow, rgba(255, 119, 0, 0.5));
-  }
-
-  50% {
-    opacity: 0.35;
-    box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(255, 119, 0, 0.5));
-  }
-}
-
-@keyframes bandwidth-pulse-div-2 {
-
-  0%,
-  100% {
-    opacity: 1;
-    box-shadow: 0 0 0 0 var(--badge-glow, rgba(250, 204, 21, 0.5));
-  }
-
-  50% {
-    opacity: 0.35;
-    box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(250, 204, 21, 0.5));
-  }
-}
-
-@keyframes bandwidth-pulse-div-3 {
-
-  0%,
-  100% {
-    opacity: 1;
-    box-shadow: 0 0 0 0 var(--badge-glow, rgba(244, 63, 94, 0.6));
-  }
-
-  50% {
-    opacity: 0.35;
-    box-shadow: 0 0 6px 2px var(--badge-glow, rgba(244, 63, 94, 0.6));
-  }
-}
-
-/* 云雾抹茶：带宽指示灯统一脉冲呼吸动画 */
-@keyframes bandwidth-pulse-aurora {
-
-  0%,
-  100% {
-    opacity: 1;
-    box-shadow: 0 0 0 0 var(--badge-glow, rgba(130, 221, 45, 0.5));
-  }
-
-  50% {
-    opacity: 0.35;
-    box-shadow: 0 0 5px 1.5px var(--badge-glow, rgba(130, 221, 45, 0.5));
+    opacity: 0.95;
+    transform: scale(1.1);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .overview-card-rating.is-bandwidth-badge .mao-status-dot {
-    animation: none;
+  .overview-card-rating.is-bandwidth-badge .mao-status-dot,
+  .overview-card-rating.is-bandwidth-badge .mao-status-dot::after {
+    animation: none !important;
   }
 }
 
@@ -4845,10 +4666,10 @@
   padding: 2px 2px;
   user-select: none;
   -webkit-user-select: none;
-  will-change: transform;
 }
 
 .home-region-track.is-animated {
+  will-change: transform;
   animation: home-region-marquee var(--marquee-duration, 20s) linear infinite;
 }
 

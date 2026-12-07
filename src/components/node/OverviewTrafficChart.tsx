@@ -194,6 +194,7 @@ function SingleTrafficCard({
   gradientBottom,
   haloRgba,
   isDark = true,
+  active = true,
 }: {
   title: string;
   direction: "up" | "down";
@@ -203,6 +204,7 @@ function SingleTrafficCard({
   gradientBottom: string;
   haloRgba: string;
   isDark?: boolean;
+  active?: boolean;
 }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -233,6 +235,7 @@ function SingleTrafficCard({
 
   // Canvas 绘制曲线与波形函数
   const draw = useCallback(() => {
+    if (!active) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -411,7 +414,7 @@ function SingleTrafficCard({
         ctx.stroke();
       });
     }
-  }, [color, gradientBottom, gradientTop, haloRgba, isDark, rate]);
+  }, [active, color, gradientBottom, gradientTop, haloRgba, isDark, rate]);
 
   // 当依赖更新时立即重绘
   useEffect(() => {
@@ -559,10 +562,12 @@ export function OverviewTrafficChart({
   netUp,
   netDown,
   colorTheme: propColorTheme,
+  active = true,
 }: {
   netUp: number;
   netDown: number;
   colorTheme?: MatrixColorTheme;
+  active?: boolean;
 }) {
   const { resolvedAppearance } = usePreferences();
   const themeSettings = useThemeSettings();
@@ -594,6 +599,7 @@ export function OverviewTrafficChart({
           gradientBottom={styles.up.gradientBottom}
           haloRgba={styles.up.haloRgba}
           isDark={isDark}
+          active={active}
         />
         <SingleTrafficCard
           title="下行网络"
@@ -604,6 +610,7 @@ export function OverviewTrafficChart({
           gradientBottom={styles.down.gradientBottom}
           haloRgba={styles.down.haloRgba}
           isDark={isDark}
+          active={active}
         />
       </div>
     </div>
